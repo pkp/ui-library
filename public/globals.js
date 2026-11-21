@@ -671,12 +671,16 @@ window.pkp = {
 			'Current Review Files For Round {$round}',
 		'editor.submission.reviewRound.authorResponse.awaitingResponse':
 			'Waiting for the author to respond.',
+		'editor.submission.reviewRound.authorResponse.completedBy':
+			'Author Response confirmed by {$userFullName}',
 		'editor.submission.reviewRound.authorResponse.noActiveAuthors':
 			'No active authors are assigned to this submission, so a response cannot be requested.',
 		'editor.submission.reviewRound.authorResponse.responseRequested':
 			'Response Requested',
 		'editor.submission.reviewerSuggestions': 'Reviewers Suggested by Author',
 		'editor.submission.revisions': 'Revisions',
+		'editor.submission.roundStatus.authorResponseSubmitted':
+			'An author response was submitted by {$userFullName}.',
 		'editor.submission.roundStatus.recommendationMadeByYou':
 			'Recommendation has been made by you.',
 		'editor.submission.roundStatus.reviewsCompleted':
@@ -1486,10 +1490,13 @@ window.pkp = {
 		'submission.query.task': 'Task',
 		'submission.review': 'Review',
 		'submission.reviewRound.authorResponse': "Author's Response",
+		'submission.reviewRound.authorResponse.completedOn': 'Completed on',
 		'submission.reviewRound.authorResponse.markAsComplete.message':
 			'You can still modify this response after marking it as complete.',
 		'submission.reviewRound.authorResponse.markAsComplete.message.publiclyVisible':
 			'This response will be made publicly visible alongside the reviews.',
+		'submission.reviewRound.authorResponse.markAsComplete.success':
+			'The author response has been marked as complete.',
 		'submission.reviewRound.authorResponse.markAsComplete.title':
 			'Mark this author response as complete?',
 		'submission.reviewRound.authorResponse.modify': 'Modify Response',
@@ -1503,6 +1510,12 @@ window.pkp = {
 			'Modify Author Response',
 		'submission.reviewRound.authorResponse.readConfirmation':
 			'Once you have read this response, press "Mark as Complete".',
+		'submission.reviewRound.authorResponse.requestedFromYou':
+			'The editor has requested your response to the reviewer feedback.',
+		'submission.reviewRound.authorResponse.revertDecision.message':
+			"This author response will no longer be marked as complete. You can modify it and mark it as complete again when you're ready. The response history will be preserved.",
+		'submission.reviewRound.authorResponse.revertDecision.title':
+			'Revert this decision?',
 		'submission.reviewRound.authorResponse.saveChanges.message':
 			'This author response is publicly visible. Saving your changes will update it immediately on the public article page. All modifications will be recorded in the activity log.',
 		'submission.reviewRound.authorResponse.saveChanges.title':
