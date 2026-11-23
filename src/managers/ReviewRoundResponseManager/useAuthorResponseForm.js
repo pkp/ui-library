@@ -109,16 +109,21 @@ export function useAuthorResponseForm(
 				},
 	);
 
+	function addInfoComponent(authorResponse, {override = false} = {}) {
+		addFieldComponent(
+			'responseInfo',
+			{
+				component: AuthorResponseInfo,
+				componentProps: {authorResponse, inDisplayMode},
+				groupId: 'responseInfo',
+			},
+			{override},
+		);
+	}
+
 	if (reviewRound.authorResponse && isEditor.value) {
 		addGroup('responseInfo');
-		addFieldComponent('responseInfo', {
-			component: AuthorResponseInfo,
-			componentProps: {
-				authorResponse: reviewRound.authorResponse,
-				inDisplayMode,
-			},
-			groupId: 'responseInfo',
-		});
+		addInfoComponent(reviewRound.authorResponse);
 	}
 
 	addGroup('default');
@@ -158,6 +163,9 @@ export function useAuthorResponseForm(
 	}
 
 	function setAuthorResponseValues(authorResponse) {
+		if (isEditor.value) {
+			addInfoComponent(authorResponse, {override: true});
+		}
 		if (inDisplayMode) {
 			getField('associatedAuthorIds').options = toAuthorOptions(
 				authorResponse.associatedAuthors,
@@ -208,9 +216,10 @@ export function useAuthorResponseForm(
 	}
 
 	async function handleFormSubmission(formData) {
-		// A public response changes on the article page as soon as it is saved, so confirm first; cancelling keeps the form open unsaved
+		// Only a public response marked as complete is on the article page, where saving changes it straight away; cancelling keeps the form open unsaved
 		if (
 			reviewRound.authorResponse?.isPublic &&
+			reviewRound.authorResponse.dateConfirmed &&
 			!(await confirmSaveToPublicResponse())
 		) {
 			return {};
