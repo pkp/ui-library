@@ -15,6 +15,8 @@ import {computed} from 'vue';
 import {useSubmission, StageLabels} from '@/composables/useSubmission.js';
 import {useLocalize} from '@/composables/useLocalize';
 import {useDate} from '@/composables/useDate';
+import {useDashboardPageStore} from '@/pages/dashboard/dashboardPageStore';
+import {DashboardPageTypes} from '@/pages/dashboard/dashboardConstants';
 
 const props = defineProps({
 	submission: {
@@ -24,11 +26,11 @@ const props = defineProps({
 	selectedStageId: {type: Number, required: true},
 	selectedReviewRoundId: {type: Number, required: false, default: null},
 	contextMinReviewsPerSubmission: {type: Number, required: true},
-	isAuthorWorkflow: {type: Boolean, default: false},
 });
 
 const {t} = useLocalize();
 const {formatShortDate} = useDate();
+const dashboardStore = useDashboardPageStore();
 const {
 	getActiveStage,
 	getStageById,
@@ -60,7 +62,7 @@ const authorResponseNote = computed(() => {
 		return null;
 	}
 
-	if (props.isAuthorWorkflow) {
+	if (dashboardStore.dashboardPage === DashboardPageTypes.MY_SUBMISSIONS) {
 		if (reviewRound.authorResponse) {
 			return t('submission.reviewRound.authorResponse.submittedByYouOn', {
 				date: formatShortDate(reviewRound.authorResponse.createdAt),
