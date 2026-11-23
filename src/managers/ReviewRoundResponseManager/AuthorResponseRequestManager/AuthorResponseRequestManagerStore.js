@@ -12,6 +12,7 @@ import {useFetch} from '@/composables/useFetch';
 import {useModal} from '@/composables/useModal';
 import AuthorResponseFormModal from '@/managers/ReviewRoundResponseManager/AuthorResponseFormModal.vue';
 import AuthorResponseViewModal from '@/managers/ReviewRoundResponseManager/AuthorResponseViewModal.vue';
+import {useAuthorResponse} from '@/managers/ReviewRoundResponseManager/useAuthorResponse';
 import {useLocalize} from '@/composables/useLocalize';
 import {useDataChanged} from '@/composables/useDataChanged';
 export const useReviewRoundAuthorResponseRequestStore = defineComponentStore(
@@ -223,6 +224,47 @@ export const useReviewRoundAuthorResponseRequestStore = defineComponentStore(
 		}
 
 		/**
+		 * Revert a completed author response, so it can be marked as complete again.
+		 */
+		function responseRevert() {
+			const {openDialog, openDialogNetworkError} = useModal();
+
+			openDialog({
+				title: t('submission.reviewRound.authorResponse.revertDecision.title'),
+				message: t(
+					'submission.reviewRound.authorResponse.revertDecision.message',
+				),
+				modalStyle: 'negative',
+				actions: [
+					{
+						label: t('editor.review.revertDecision'),
+						isWarnable: true,
+						callback: async (close) => {
+							const {setCompleted} = useAuthorResponse({
+								submission: submission.value,
+								reviewRound: reviewRound.value,
+								authorResponse: reviewRound.value.authorResponse,
+							});
+							const isReverted = await setCompleted(false);
+							close();
+
+							if (isReverted) {
+								triggerDataChange();
+							} else {
+								openDialogNetworkError();
+							}
+						},
+					},
+					{
+						label: t('common.cancel'),
+						isSecondary: true,
+						callback: (close) => close(),
+					},
+				],
+			});
+		}
+
+		/**
 		 * Delete an existing author response.
 		 */
 		async function responseDelete() {
@@ -271,6 +313,7 @@ export const useReviewRoundAuthorResponseRequestStore = defineComponentStore(
 			responseEdit,
 			responseView,
 			responseDelete,
+			responseRevert,
 			authors,
 			hasNoActiveAuthors,
 			reviewHasResponse,

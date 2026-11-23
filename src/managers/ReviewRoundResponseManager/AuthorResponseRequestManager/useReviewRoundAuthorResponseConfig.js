@@ -3,6 +3,7 @@ const Actions = {
 	RESPONSE_VIEW: 'responseView',
 	RESPONSE_DELETE: 'responseDelete',
 	RESPONSE_EDIT: 'responseEdit',
+	RESPONSE_REVERT: 'responseRevert',
 };
 export function useReviewRoundAuthorResponseConfig() {
 	const {t} = useLocalize();
@@ -72,6 +73,14 @@ export function useReviewRoundAuthorResponseConfig() {
 				disabled: submittingUser.id !== authorUser.id,
 			},
 		);
+
+		if (response.dateConfirmed) {
+			actions.push({
+				label: t('editor.review.revertDecision'),
+				name: Actions.RESPONSE_REVERT,
+				disabled: submittingUser.id !== authorUser.id,
+			});
+		}
 
 		return actions;
 	}
