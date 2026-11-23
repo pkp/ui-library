@@ -5,6 +5,9 @@
 		</h3>
 		<p v-if="message.body1" class="mb-2 text-sm-normal">{{ message.body1 }}</p>
 		<p v-if="message.body" class="text-sm-normal">{{ message.body }}</p>
+		<p v-if="authorResponseNote" class="mt-2 text-sm-normal">
+			{{ authorResponseNote }}
+		</p>
 	</div>
 </template>
 <script setup>
@@ -20,6 +23,7 @@ const props = defineProps({
 	selectedStageId: {type: Number, required: true},
 	selectedReviewRoundId: {type: Number, required: false, default: null},
 	contextMinReviewsPerSubmission: {type: Number, required: true},
+	isAuthorWorkflow: {type: Boolean, default: false},
 });
 
 const {t} = useLocalize();
@@ -43,6 +47,29 @@ function getMessagingStageId(stageId) {
 			?.returnStageId ?? pkp.const.WORKFLOW_STAGE_ID_PRODUCTION
 	);
 }
+
+// Authors are told a response was requested, editors that one is waiting to be marked as complete
+const authorResponseNote = computed(() => {
+	const reviewRound = props.submission.reviewRounds?.find(
+		(round) => round.id === props.selectedReviewRoundId,
+	);
+
+	if (!reviewRound) {
+		return null;
+	}
+
+	if (props.isAuthorWorkflow) {
+		return reviewRound.isAuthorResponseRequested && !reviewRound.authorResponse
+			? t('submission.reviewRound.authorResponse.requestedFromYou')
+			: null;
+	}
+
+	return reviewRound.authorResponse && !reviewRound.authorResponse.dateConfirmed
+		? t('editor.submission.roundStatus.authorResponseSubmitted', {
+				userFullName: reviewRound.authorResponse.submittedByUser.fullName,
+			})
+		: null;
+});
 
 const message = computed(() => {
 	// not initiated yet
