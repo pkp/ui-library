@@ -31,7 +31,11 @@
 					<PkpButton @click="modifyResponse">
 						{{ t('submission.reviewRound.authorResponse.modify') }}
 					</PkpButton>
-					<PkpButton :is-primary="true" @click="markAsComplete">
+					<PkpButton
+						:is-primary="true"
+						:is-disabled="isCompleted || isSavingCompletionStatus"
+						@click="markAsComplete"
+					>
 						{{ t('editor.review.markAsComplete') }}
 					</PkpButton>
 				</ButtonRow>
@@ -61,6 +65,14 @@ const props = defineProps({
 const closeModal = inject('closeModal');
 const {t} = useLocalize();
 
-const {form, set, isAuthor, isEditor, modifyResponse, markAsComplete} =
-	useAuthorResponseView(props);
+const {
+	form,
+	set,
+	isAuthor,
+	isEditor,
+	isCompleted,
+	isSavingCompletionStatus,
+	modifyResponse,
+	markAsComplete,
+} = useAuthorResponseView(props);
 </script>

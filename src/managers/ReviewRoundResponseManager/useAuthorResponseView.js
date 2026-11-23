@@ -1,7 +1,7 @@
-import {ref} from 'vue';
 import {useLocalize} from '@/composables/useLocalize';
 import {useModal} from '@/composables/useModal';
 import {useNotify} from '@/composables/useNotify';
+import {useAuthorResponse} from './useAuthorResponse';
 import {useAuthorResponseForm} from './useAuthorResponseForm';
 
 import AuthorResponseFormModal from './AuthorResponseFormModal.vue';
@@ -19,8 +19,17 @@ export function useAuthorResponseView({
 	const {openDialog, openSideModal, closeSideModal} = useModal();
 	const {notify} = useNotify();
 
-	// Replaced after each modification, so the next Modify starts from the saved response
-	const authorResponse = ref(reviewRound.authorResponse);
+	const {
+		authorResponse,
+		isCompleted,
+		isSavingCompletionStatus,
+		loadAuthorResponse,
+		setCompleted,
+	} = useAuthorResponse({
+		submission,
+		reviewRound,
+		authorResponse: reviewRound.authorResponse,
+	});
 
 	const {form, set, setAuthorResponseValues, isAuthor, isEditor} =
 		useAuthorResponseForm(
@@ -28,11 +37,16 @@ export function useAuthorResponseView({
 			{inDisplayMode: true},
 		);
 
-	function onModified(updatedResponse) {
-		authorResponse.value = updatedResponse;
-		setAuthorResponseValues(updatedResponse);
+	// Only the modal's own data; the response table reloads when the modal closes
+	async function reloadAuthorResponse() {
+		await loadAuthorResponse();
+		setAuthorResponseValues(authorResponse.value);
+	}
+
+	async function onModified() {
 		closeSideModal(AuthorResponseFormModal);
 		notify(t('common.changesSaved'), 'success');
+		await reloadAuthorResponse();
 	}
 
 	function modifyResponse() {
@@ -89,9 +103,19 @@ export function useAuthorResponseView({
 				{
 					label: t('editor.review.markAsComplete'),
 					isPrimary: true,
-					callback: (close) => {
-						// TODO: send the request once the author response has a complete endpoint
+					callback: async (close) => {
 						close();
+
+						if (await setCompleted(true)) {
+							notify(
+								t(
+									'submission.reviewRound.authorResponse.markAsComplete.success',
+								),
+								'success',
+							);
+						}
+
+						await reloadAuthorResponse();
 					},
 				},
 				{
@@ -103,5 +127,14 @@ export function useAuthorResponseView({
 		});
 	}
 
-	return {form, set, isAuthor, isEditor, modifyResponse, markAsComplete};
+	return {
+		form,
+		set,
+		isAuthor,
+		isEditor,
+		isCompleted,
+		isSavingCompletionStatus,
+		modifyResponse,
+		markAsComplete,
+	};
 }
