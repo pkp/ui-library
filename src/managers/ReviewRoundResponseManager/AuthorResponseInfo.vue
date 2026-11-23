@@ -5,23 +5,19 @@
 			:label="authorResponse.submittedByUser.fullName"
 		/>
 		<p class="text-lg-normal text-secondary">{{ description }}</p>
-		<Notification v-if="authorResponse.createdAt" class="mt-6">
+		<Notification v-if="latestActivity.date" class="mt-6">
 			<div class="flex flex-wrap items-baseline gap-x-1 text-lg-normal">
 				<h2 class="text-lg-bold">
-					{{
-						t('semicolon', {
-							label: t('submission.reviewRound.authorResponse.submittedOn'),
-						})
-					}}
+					{{ t('semicolon', {label: latestActivity.heading}) }}
 				</h2>
-				<span>{{ formatShortDateTime(authorResponse.createdAt) }}</span>
+				<span>{{ formatShortDateTime(latestActivity.date) }}</span>
 			</div>
 		</Notification>
 	</div>
 </template>
 
 <script setup>
-import {useId} from 'vue';
+import {computed, useId} from 'vue';
 import {t} from '@/utils/i18n';
 import {useDate} from '@/composables/useDate';
 
@@ -36,6 +32,18 @@ const props = defineProps({
 const {formatShortDateTime} = useDate();
 
 const headerId = useId();
+
+const latestActivity = computed(() =>
+	props.authorResponse.dateConfirmed
+		? {
+				heading: t('submission.reviewRound.authorResponse.completedOn'),
+				date: props.authorResponse.dateConfirmed,
+			}
+		: {
+				heading: t('submission.reviewRound.authorResponse.submittedOn'),
+				date: props.authorResponse.createdAt,
+			},
+);
 
 const description = props.inDisplayMode
 	? t('submission.reviewRound.authorResponse.readConfirmation')
