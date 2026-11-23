@@ -676,6 +676,8 @@ window.pkp = {
 			'No active authors are assigned to this submission, so a response cannot be requested.',
 		'editor.submission.reviewRound.authorResponse.responseRequested':
 			'Response Requested',
+		'editor.submission.reviewRound.authorResponse.submittedOn':
+			'Response submitted on {$date}',
 		'editor.submission.reviewerSuggestions': 'Reviewers Suggested by Author',
 		'editor.submission.revisions': 'Revisions',
 		'editor.submission.roundStatus.authorResponseSubmitted':
