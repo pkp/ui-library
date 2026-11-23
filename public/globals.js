@@ -1502,6 +1502,8 @@ window.pkp = {
 			'This author response is publicly visible. Saving your changes will update it immediately on the public article page. All modifications will be recorded in the activity log.',
 		'submission.reviewRound.authorResponse.saveChanges.title':
 			'Save changes to this author response?',
+		'submission.reviewRound.authorResponse.submittedByYouOn':
+			'Response to reviewer feedback has been submitted on {$date}.',
 		'submission.reviewRound.authorResponse.submittedOn': 'Submitted on',
 		'submission.stage.externalReviewWithRound': 'Review (Round {$round})',
 		'submission.stage.internalReviewWithRound':

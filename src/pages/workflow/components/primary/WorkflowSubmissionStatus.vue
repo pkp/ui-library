@@ -14,6 +14,7 @@
 import {computed} from 'vue';
 import {useSubmission, StageLabels} from '@/composables/useSubmission.js';
 import {useLocalize} from '@/composables/useLocalize';
+import {useDate} from '@/composables/useDate';
 
 const props = defineProps({
 	submission: {
@@ -27,6 +28,7 @@ const props = defineProps({
 });
 
 const {t} = useLocalize();
+const {formatShortDate} = useDate();
 const {
 	getActiveStage,
 	getStageById,
@@ -48,7 +50,7 @@ function getMessagingStageId(stageId) {
 	);
 }
 
-// Authors are told a response was requested, editors that one is waiting to be marked as complete
+// Authors see that a response was requested or when they submitted it, editors that one is waiting to be marked as complete
 const authorResponseNote = computed(() => {
 	const reviewRound = props.submission.reviewRounds?.find(
 		(round) => round.id === props.selectedReviewRoundId,
@@ -59,7 +61,13 @@ const authorResponseNote = computed(() => {
 	}
 
 	if (props.isAuthorWorkflow) {
-		return reviewRound.isAuthorResponseRequested && !reviewRound.authorResponse
+		if (reviewRound.authorResponse) {
+			return t('submission.reviewRound.authorResponse.submittedByYouOn', {
+				date: formatShortDate(reviewRound.authorResponse.createdAt),
+			});
+		}
+
+		return reviewRound.isAuthorResponseRequested
 			? t('submission.reviewRound.authorResponse.requestedFromYou')
 			: null;
 	}
