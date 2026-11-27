@@ -1,6 +1,18 @@
 import {computed, ref} from 'vue';
 import {useUrl} from '@/composables/useUrl';
 import {useFetch} from '@/composables/useFetch';
+import {useCurrentUser} from '@/composables/useCurrentUser';
+
+// The roles the author response endpoints allow, other than the author submitting it
+export function canManageAuthorResponse(submission, stageId) {
+	const {hasCurrentUserAtLeastOneAssignedRoleInStage} = useCurrentUser();
+
+	return hasCurrentUserAtLeastOneAssignedRoleInStage(submission, stageId, [
+		pkp.const.ROLE_ID_SITE_ADMIN,
+		pkp.const.ROLE_ID_MANAGER,
+		pkp.const.ROLE_ID_SUB_EDITOR,
+	]);
+}
 
 /** The author response, and the completion status an editor sets on it. */
 export function useAuthorResponse({
