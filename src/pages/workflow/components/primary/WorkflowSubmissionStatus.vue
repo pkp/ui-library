@@ -15,6 +15,7 @@ import {computed} from 'vue';
 import {useSubmission, StageLabels} from '@/composables/useSubmission.js';
 import {useLocalize} from '@/composables/useLocalize';
 import {useDate} from '@/composables/useDate';
+import {canManageAuthorResponse} from '@/managers/ReviewRoundResponseManager/useAuthorResponse';
 import {useDashboardPageStore} from '@/pages/dashboard/dashboardPageStore';
 import {DashboardPageTypes} from '@/pages/dashboard/dashboardConstants';
 
@@ -74,7 +75,9 @@ const authorResponseNote = computed(() => {
 			: null;
 	}
 
-	return reviewRound.authorResponse && !reviewRound.authorResponse.dateConfirmed
+	return canManageAuthorResponse(props.submission, props.selectedStageId) &&
+		reviewRound.authorResponse &&
+		!reviewRound.authorResponse.dateConfirmed
 		? t('editor.submission.roundStatus.authorResponseSubmitted', {
 				userFullName: reviewRound.authorResponse.submittedByUser.fullName,
 			})

@@ -7,6 +7,7 @@ import {useCurrentUser} from '@/composables/useCurrentUser';
 import {useFetch} from '@/composables/useFetch';
 import {useModal} from '@/composables/useModal';
 import {useFormChanged} from '@/composables/useFormChanged';
+import {canManageAuthorResponse} from './useAuthorResponse';
 
 import AuthorResponseInfo from './AuthorResponseInfo.vue';
 
@@ -54,13 +55,7 @@ export function useAuthorResponseForm(
 		]),
 	);
 
-	const isEditor = computed(() =>
-		hasCurrentUserAtLeastOneAssignedRoleInStage(submission, stageId, [
-			pkp.const.ROLE_ID_SUB_EDITOR,
-			pkp.const.ROLE_ID_MANAGER,
-			pkp.const.ROLE_ID_SITE_ADMIN,
-		]),
-	);
+	const isEditor = computed(() => canManageAuthorResponse(submission, stageId));
 
 	const canUserSubmitForm = computed(() => {
 		const hasFormData = hasFormResponseValue.value && hasFormAuthorsValue.value;

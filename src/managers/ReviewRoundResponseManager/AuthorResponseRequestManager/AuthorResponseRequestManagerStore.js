@@ -163,13 +163,18 @@ export const useReviewRoundAuthorResponseRequestStore = defineComponentStore(
 			authorReviewResponseRequestConfig.getColumns({reviewRound}),
 		);
 		const topItems = computed(() =>
-			authorReviewResponseRequestConfig.getTopItems(),
+			authorReviewResponseRequestConfig.getTopItems({
+				submission: submission.value,
+				stageId: stageId.value,
+			}),
 		);
 
 		function getAuthorItemActions({author, reviewRound}) {
 			return authorReviewResponseRequestConfig.getAuthorItemActions({
 				author,
 				reviewRound,
+				submission: submission.value,
+				stageId: stageId.value,
 			});
 		}
 

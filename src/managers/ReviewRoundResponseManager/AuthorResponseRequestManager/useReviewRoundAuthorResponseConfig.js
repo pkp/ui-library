@@ -1,4 +1,5 @@
 import {useLocalize} from '@/composables/useLocalize';
+import {canManageAuthorResponse} from '@/managers/ReviewRoundResponseManager/useAuthorResponse';
 const Actions = {
 	RESPONSE_VIEW: 'responseView',
 	RESPONSE_DELETE: 'responseDelete',
@@ -46,7 +47,12 @@ export function useReviewRoundAuthorResponseConfig() {
 	 * Therefore, for each assigned author listed only include actions for the one who submitted the response. The authors
 	 * who the response was submitted on behalf of can be seen when the `view` action is clicked.
 	 */
-	function getAuthorItemActions({author: authorUser, reviewRound}) {
+	function getAuthorItemActions({
+		author: authorUser,
+		reviewRound,
+		submission,
+		stageId,
+	}) {
 		const actions = [];
 
 		const response = reviewRound.authorResponse;
@@ -58,21 +64,24 @@ export function useReviewRoundAuthorResponseConfig() {
 
 		const submittingUser = response.submittedByUser;
 
-		actions.push(
-			{
-				label: t('common.view'),
-				icon: 'View',
-				name: Actions.RESPONSE_VIEW,
-				disabled: submittingUser.id !== authorUser.id,
-			},
-			{
-				label: t('common.delete'),
-				icon: 'Cancel',
-				name: Actions.RESPONSE_DELETE,
-				isWarnable: true,
-				disabled: submittingUser.id !== authorUser.id,
-			},
-		);
+		actions.push({
+			label: t('common.view'),
+			icon: 'View',
+			name: Actions.RESPONSE_VIEW,
+			disabled: submittingUser.id !== authorUser.id,
+		});
+
+		if (!canManageAuthorResponse(submission, stageId)) {
+			return actions;
+		}
+
+		actions.push({
+			label: t('common.delete'),
+			icon: 'Cancel',
+			name: Actions.RESPONSE_DELETE,
+			isWarnable: true,
+			disabled: submittingUser.id !== authorUser.id,
+		});
 
 		if (response.dateConfirmed) {
 			actions.push({
@@ -88,7 +97,11 @@ export function useReviewRoundAuthorResponseConfig() {
 	/**
 	 * Get the actions avaialble at the top of the table.
 	 */
-	function getTopItems() {
+	function getTopItems({submission, stageId}) {
+		if (!canManageAuthorResponse(submission, stageId)) {
+			return [];
+		}
+
 		return [
 			{
 				component: 'AuthorResponseRequestManagerActionButton',
