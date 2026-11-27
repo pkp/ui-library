@@ -672,9 +672,9 @@ window.pkp = {
 		'editor.submission.reviewRound.authorResponse.awaitingResponse':
 			'Waiting for the author to respond.',
 		'editor.submission.reviewRound.authorResponse.completedBy':
-			'Author Response confirmed by {$userFullName}',
+			'Response completed by {$userFullName}',
 		'editor.submission.reviewRound.authorResponse.noActiveAuthors':
-			'No active authors are assigned to this submission, so a response cannot be requested.',
+			'No authors are assigned to this submission. A response cannot be requested.',
 		'editor.submission.reviewRound.authorResponse.responseRequested':
 			'Response Requested',
 		'editor.submission.reviewRound.authorResponse.submittedOn':
