@@ -61,12 +61,14 @@ import AuthorResponseRequestManagerCellAuthor from './AuthorResponseRequestManag
 import AuthorResponseRequestManagerCellStatus from './AuthorResponseRequestManagerCellStatus.vue';
 import AuthorResponseRequestManagerActionButton from './AuthorResponseRequestManagerActionButton.vue';
 import AuthorResponseRequestManagerCellMoreActions from './AuthorResponseRequestManagerCellMoreActions.vue';
+import AuthorResponseRequestManagerCellPrimaryActions from './AuthorResponseRequestManagerCellPrimaryActions.vue';
 
 const Components = {
 	AuthorResponseRequestManagerCellAuthor,
 	AuthorResponseRequestManagerCellStatus,
 	AuthorResponseRequestManagerActionButton,
 	AuthorResponseRequestManagerCellMoreActions,
+	AuthorResponseRequestManagerCellPrimaryActions,
 };
 
 const props = defineProps({

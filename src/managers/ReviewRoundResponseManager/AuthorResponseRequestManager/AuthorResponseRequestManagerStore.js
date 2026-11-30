@@ -10,7 +10,6 @@ import {
 } from '@/composables/useSubmission';
 import {useFetch} from '@/composables/useFetch';
 import {useModal} from '@/composables/useModal';
-import AuthorResponseFormModal from '@/managers/ReviewRoundResponseManager/AuthorResponseFormModal.vue';
 import AuthorResponseViewModal from '@/managers/ReviewRoundResponseManager/AuthorResponseViewModal.vue';
 import {useAuthorResponse} from '@/managers/ReviewRoundResponseManager/useAuthorResponse';
 import {useLocalize} from '@/composables/useLocalize';
@@ -169,6 +168,13 @@ export const useReviewRoundAuthorResponseRequestStore = defineComponentStore(
 			}),
 		);
 
+		function getAuthorItemPrimaryActions({author, reviewRound}) {
+			return authorReviewResponseRequestConfig.getAuthorItemPrimaryActions({
+				author,
+				reviewRound,
+			});
+		}
+
 		function getAuthorItemActions({author, reviewRound}) {
 			return authorReviewResponseRequestConfig.getAuthorItemActions({
 				author,
@@ -176,39 +182,6 @@ export const useReviewRoundAuthorResponseRequestStore = defineComponentStore(
 				submission: submission.value,
 				stageId: stageId.value,
 			});
-		}
-
-		/**
-		 * Open the modal to submit or edit a review response.
-		 */
-		async function openReviewResponseFormModal() {
-			const {openSideModal} = useModal();
-			openSideModal(
-				AuthorResponseFormModal,
-				{
-					submission: submission.value,
-					stageId: stageId.value,
-					reviewRound: reviewRound,
-					authorOptions: publication.value.authors,
-					onSuccessFn: (...args) => onFormSubmitSuccess(...args),
-				},
-				{onClose: triggerDataChange},
-			);
-		}
-
-		/**
-		 * Handle successful submission of the review response form.
-		 */
-		function onFormSubmitSuccess() {
-			const {closeSideModal} = useModal();
-			closeSideModal(AuthorResponseFormModal);
-		}
-
-		/**
-		 * Open the form modal to edit an existing author review response.
-		 */
-		function responseEdit() {
-			openReviewResponseFormModal();
 		}
 
 		/**
@@ -314,8 +287,8 @@ export const useReviewRoundAuthorResponseRequestStore = defineComponentStore(
 		return {
 			columns,
 			topItems,
+			getAuthorItemPrimaryActions,
 			getAuthorItemActions,
-			responseEdit,
 			responseView,
 			responseDelete,
 			responseRevert,
