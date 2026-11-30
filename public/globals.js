@@ -678,6 +678,8 @@ window.pkp = {
 			'Response Requested',
 		'editor.submission.reviewRound.authorResponse.submittedOn':
 			'Response submitted on {$date}',
+		'editor.submission.reviewRound.authorResponse.viewResponse':
+			'View Response',
 		'editor.submission.reviewerSuggestions': 'Reviewers Suggested by Author',
 		'editor.submission.revisions': 'Revisions',
 		'editor.submission.roundStatus.authorResponseSubmitted':

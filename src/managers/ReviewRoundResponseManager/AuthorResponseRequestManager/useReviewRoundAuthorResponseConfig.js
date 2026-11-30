@@ -3,7 +3,6 @@ import {canManageAuthorResponse} from '@/managers/ReviewRoundResponseManager/use
 const Actions = {
 	RESPONSE_VIEW: 'responseView',
 	RESPONSE_DELETE: 'responseDelete',
-	RESPONSE_EDIT: 'responseEdit',
 	RESPONSE_REVERT: 'responseRevert',
 };
 export function useReviewRoundAuthorResponseConfig() {
@@ -30,6 +29,12 @@ export function useReviewRoundAuthorResponseConfig() {
 		if (reviewRound.value.authorResponse) {
 			columns.push({
 				header: t('grid.columns.actions'),
+				component: 'AuthorResponseRequestManagerCellPrimaryActions',
+				props: {},
+			});
+
+			columns.push({
+				header: t('common.moreActions'),
 				component: 'AuthorResponseRequestManagerCellMoreActions',
 				props: {},
 				headerSrOnly: true,
@@ -37,6 +42,24 @@ export function useReviewRoundAuthorResponseConfig() {
 		}
 
 		return columns;
+	}
+
+	/**
+	 * Get the action shown directly on the row for the assigned author that submitted the review response.
+	 */
+	function getAuthorItemPrimaryActions({author: authorUser, reviewRound}) {
+		const response = reviewRound.authorResponse;
+
+		if (!response || response.submittedByUser.id !== authorUser.id) {
+			return [];
+		}
+
+		return [
+			{
+				label: t('editor.submission.reviewRound.authorResponse.viewResponse'),
+				name: Actions.RESPONSE_VIEW,
+			},
+		];
 	}
 
 	/**
@@ -115,6 +138,7 @@ export function useReviewRoundAuthorResponseConfig() {
 	return {
 		getColumns,
 		getTopItems,
+		getAuthorItemPrimaryActions,
 		getAuthorItemActions,
 	};
 }
