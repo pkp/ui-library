@@ -15,7 +15,7 @@ import {useSubmission, StageLabels} from '@/composables/useSubmission.js';
 import {useLocalize} from '@/composables/useLocalize';
 import {useDate} from '@/composables/useDate';
 import {canManageAuthorResponse} from '@/managers/ReviewRoundResponseManager/useAuthorResponse';
-import {useDashboardPageStore} from '@/pages/dashboard/dashboardPageStore';
+import {useWorkflowStore} from '@/pages/workflow/workflowStore';
 import {DashboardPageTypes} from '@/pages/dashboard/dashboardConstants';
 
 const props = defineProps({
@@ -30,7 +30,7 @@ const props = defineProps({
 
 const {t} = useLocalize();
 const {formatShortDate} = useDate();
-const dashboardStore = useDashboardPageStore();
+const workflowStore = useWorkflowStore();
 const {
 	getActiveStage,
 	getStageById,
@@ -62,7 +62,7 @@ const authorResponseNote = computed(() => {
 		return null;
 	}
 
-	if (dashboardStore.dashboardPage === DashboardPageTypes.MY_SUBMISSIONS) {
+	if (workflowStore.dashboardPage === DashboardPageTypes.MY_SUBMISSIONS) {
 		if (reviewRound.authorResponse?.dateConfirmed) {
 			return null;
 		}
