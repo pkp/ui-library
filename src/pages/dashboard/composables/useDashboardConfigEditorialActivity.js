@@ -3,6 +3,7 @@ import {
 	CompletedReviewAssignmentStatuses,
 } from '@/composables/useSubmission.js';
 import {useCurrentUser} from '@/composables/useCurrentUser';
+import {canManageAuthorResponse} from '@/managers/ReviewRoundResponseManager/useAuthorResponse';
 
 import {useLocalize} from '@/composables/useLocalize';
 import {useDate} from '@/composables/useDate';
@@ -426,6 +427,42 @@ export function useDashboardConfigEditorialActivity() {
 		return {};
 	}
 
+	// Editors see a submitted author response until they mark it as complete
+	function getAuthorResponseActivityForEditorialDashboard({submission}) {
+		const activeStage = getActiveStage(submission);
+
+		if (
+			submission.status === pkp.const.submission.STATUS_DECLINED ||
+			![
+				pkp.const.WORKFLOW_STAGE_ID_EXTERNAL_REVIEW,
+				pkp.const.WORKFLOW_STAGE_ID_INTERNAL_REVIEW,
+			].includes(activeStage?.id) ||
+			!canManageAuthorResponse(submission, activeStage.id)
+		) {
+			return [];
+		}
+
+		const authorResponse = getCurrentReviewRound(
+			submission,
+			activeStage.id,
+		)?.authorResponse;
+
+		if (!authorResponse || authorResponse.dateConfirmed) {
+			return [];
+		}
+
+		return [
+			{
+				component: 'DashboardCellSubmissionActivityActionAlert',
+				props: {
+					alert: t('editor.submission.roundStatus.authorResponseSubmitted', {
+						userFullName: authorResponse.submittedByUser.fullName,
+					}),
+				},
+			},
+		];
+	}
+
 	function getEditorialActivityForMySubmissions({submission}) {
 		const activeStage = getActiveStage(submission);
 
@@ -669,6 +706,7 @@ export function useDashboardConfigEditorialActivity() {
 
 	return {
 		getEditorialActivityForEditorialDashboard,
+		getAuthorResponseActivityForEditorialDashboard,
 		getEditorialActivityForMySubmissions,
 		getEditorialActivityForMyReviewAssignments,
 	};

@@ -522,13 +522,27 @@ export const useDashboardPageStore = defineComponentStore(
 		);
 
 		function getEditorialActivityForEditorialDashboard(args) {
-			return dashboardConfigEditorialActivity.getEditorialActivityForEditorialDashboard(
-				{
-					...args,
-					dashboardPage,
-					contextMinReviewsPerSubmission,
-				},
-			);
+			const configArgs = {
+				...args,
+				dashboardPage,
+				contextMinReviewsPerSubmission,
+			};
+			const activity =
+				dashboardConfigEditorialActivity.getEditorialActivityForEditorialDashboard(
+					configArgs,
+				);
+
+			// Some statuses return an empty object rather than a list, which has nothing to add to
+			if (!Array.isArray(activity)) {
+				return activity;
+			}
+
+			return [
+				...activity,
+				...dashboardConfigEditorialActivity.getAuthorResponseActivityForEditorialDashboard(
+					configArgs,
+				),
+			];
 		}
 
 		function getEditorialActivityForMySubmissions(args) {
