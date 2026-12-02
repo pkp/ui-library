@@ -92,6 +92,26 @@ import FieldBase from './FieldBase.vue';
 import Editor from '@tinymce/tinymce-vue';
 import debounce from 'debounce';
 
+/**
+ * Normalize content before it is set in the editor
+ */
+function normalizeIncomingContent(editor) {
+	editor.on('BeforeSetContent', e => {
+		if (
+			typeof e.content !== 'string' ||
+			e.format === 'raw' ||
+			(e.selection && !e.paste)
+		) {
+			return;
+		}
+		e.content = e.content
+			.replace(/\uFEFF/g, '')
+			.replace(/(data)-(mce-)/gi, '$1&#45;$2')
+			.replace(/mce:protected /g, 'mce&#58;protected ')
+			.replace(/s(?=rcdoc)/gi, s => '&#' + s.charCodeAt(0) + ';');
+	});
+}
+
 export default {
 	name: 'FieldRichTextarea',
 	extends: FieldBase,
@@ -237,7 +257,13 @@ export default {
 					editor.fire('focus');
 					editor.fire('blur');
 				},
+				...this.init,
+				// Run the setup of the init prop as well
 				setup(editor) {
+					normalizeIncomingContent(editor);
+					if (self.init.setup) {
+						self.init.setup(editor);
+					}
 					if (Object.keys(self.preparedContentSanitized).length) {
 						editor.addButton('pkpPreparedContent', {
 							icon: 'nonbreaking',
@@ -277,8 +303,7 @@ export default {
 						});
 						editor.settings.toolbar += ' | pkpPreparedContent';
 					}
-				},
-				...this.init
+				}
 			};
 		},
 
@@ -323,8 +348,10 @@ export default {
 
 				// Find and replace any placeholders
 				if (keys.length) {
-					const value = document.createElement('div');
-					value.innerHTML = this.editorValue;
+					const value = new DOMParser().parseFromString(
+						'<!DOCTYPE html><body>' + this.editorValue,
+						'text/html'
+					).body;
 					value.querySelectorAll('.pkpTag[data-symbolic]').forEach(node => {
 						node.replaceWith('{$' + node.dataset.symbolic + '}');
 					});
