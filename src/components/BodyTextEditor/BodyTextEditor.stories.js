@@ -21,7 +21,7 @@ const documentContent = {
 
 const bodyTextResponse = {
 	id: 901,
-	bodyTextContent: documentContent,
+	bodyTextContent: {doc: documentContent},
 	dependentFiles: [],
 };
 
@@ -62,5 +62,25 @@ export const Default = {
 		submissionId,
 		publicationId,
 		citations: [],
+	},
+};
+
+/** References can be dragged into the text or inserted with "Cite". */
+export const WithReferences = {
+	args: {
+		submissionId,
+		publicationId,
+		citations: [
+			{
+				id: 285,
+				rawCitation:
+					'Bornmann, L., Haunschild, R., Boyack, K. W., Marx, W., & Minx, J. C. (2022). How relevant is climate change research for climate change policy? An empirical analysis based on Overton data. PLoS ONE, 17(9), e0274693.',
+			},
+			{
+				id: 286,
+				rawCitation:
+					'Willinsky, J. (2006). The access principle: The case for open access to research and scholarship. MIT Press.',
+			},
+		],
 	},
 };

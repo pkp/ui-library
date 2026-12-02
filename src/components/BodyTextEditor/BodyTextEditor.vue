@@ -5,6 +5,7 @@
 		:class="{
 			'sciflow-body-text--fullscreen': isFullscreen,
 		}"
+		:tabindex="isFullscreen ? -1 : undefined"
 	>
 		<div class="sciflow-body-text__main">
 			<h2 id="sciflow-editor-heading" class="sr-only">
@@ -93,18 +94,59 @@
 					<div class="sciflow-body-text__sidebar-body">
 						<!-- References section -->
 						<template v-if="section.key === 'references'">
+							<label
+								class="sciflow-body-text__style-label"
+								for="sciflow-citation-style"
+							>
+								{{ t('publication.bodyText.citationStyle') }}
+							</label>
+							<SelectInput
+								id="sciflow-citation-style"
+								class="sciflow-body-text__style-select"
+								:model-value="citationStyleId"
+								:options="citationStyleOptions"
+								:disabled="isLoadingCitationStyle"
+								@update:model-value="changeCitationStyle"
+							/>
+							<p
+								v-if="isLoadingCitationStyle || hasCitationStyleError"
+								class="sciflow-body-text__sidebar-description"
+								role="status"
+							>
+								{{
+									isLoadingCitationStyle
+										? t('publication.bodyText.citationStyle.loading')
+										: t('publication.bodyText.citationStyle.error')
+								}}
+							</p>
 							<p class="sciflow-body-text__sidebar-description">
 								{{ t('publication.bodyText.references.dragHint') }}
 							</p>
-							<sciflow-reference-list
-								id="sciflow-references"
+							<BodyTextReferenceList
 								:references="references"
-							></sciflow-reference-list>
+								:entries="bibliography"
+								:highlighted-ids="highlightedReferenceIds"
+								:can-insert="canInsertCitation"
+								@insert-citation="citeReference($event.id)"
+							/>
 						</template>
 
 						<!-- Selected Element section -->
 						<template v-else-if="section.key === 'selected-element'">
+							<!-- Citations have our own form; every other element still
+								uses SciFlow's panel, which stays mounted so it keeps
+								following the selection. -->
+							<BodyTextSelectedCitation
+								v-if="selectedCitation"
+								:key="selectedCitation.position"
+								:citation="selectedCitation"
+								:references="references"
+								:entries="bibliography"
+								:generated-label="selectedCitationLabel"
+								@save="saveSelectedCitation"
+							/>
 							<sciflow-selection-editor
+								v-show="!selectedCitation"
 								for="sciflow-editor"
 							></sciflow-selection-editor>
 						</template>
@@ -132,7 +174,9 @@ import * as sciFlowEditor from '@sciflow/editor-start/bundle';
 import PkpButton from '@/components/Button/Button.vue';
 import Icon from '@/components/Icon/Icon.vue';
 import Badge from '@/components/Badge/Badge.vue';
+import SelectInput from '@/components/SelectInput/SelectInput.vue';
 import BodyTextImportStatus from './BodyTextImportStatus.vue';
+import BodyTextReferenceList from './BodyTextReferenceList.vue';
 import {useUrl} from '@/composables/useUrl';
 import {useFetch} from '@/composables/useFetch';
 import {useModal} from '@/composables/useModal';
@@ -141,6 +185,14 @@ import {editorDocumentToHTML, useBodyTextEditor} from './useBodyTextEditor.js';
 import {useFullscreenFocusTrap} from './useFullscreenFocusTrap.js';
 import {useDependentFileUpload} from './useDependentFileUpload.js';
 import {useDocumentImport} from './useDocumentImport.js';
+import BodyTextSelectedCitation from './BodyTextSelectedCitation.vue';
+import {
+	useCitationStyle,
+	createCitationStyleFeature,
+	getSelectedCitation,
+} from './useCitationStyle.js';
+import {DEFAULT_STYLE, CITATION_STYLES} from './citationStyles.js';
+import {loadCiteProc} from './citationStyleLoader.js';
 
 const {
 	citationFeature,
@@ -151,6 +203,7 @@ const {
 	tableFeature,
 	createFigureFeature,
 	markFormattingFeature,
+	ghostCursorFeature,
 	setSciFlowThemeStyles,
 	getCitedReferenceIds,
 	validateDocumentResources,
@@ -182,6 +235,11 @@ const props = defineProps({
 	/** OJS publication citations, shown as the editor's reference list. */
 	citations: {type: Array, default: () => []},
 	/**
+	 * The language the publication is written in (`en`, `fr_CA`). A citation
+	 * style uses it for the words it adds, such as "and" or "edited by".
+	 */
+	locale: {type: String, default: 'en'},
+	/**
 	 * `{url, fileName}` of a document to import into the editor once its own
 	 * document is loaded. `fileName` must keep the original extension so the
 	 * converter can pick the reader. `import-finished` is emitted afterwards,
@@ -206,6 +264,41 @@ const fullscreenBtnRef = ref(null);
 /** OJS citations in SciFlow reference shape: the sidebar list and the
  *  editor's reference registry are both fed from this one value. */
 const references = computed(() => transformCitationsForEditor(props.citations));
+/** Ids of the references cited in the selection, or in the whole document
+ *  when nothing is selected. */
+const highlightedReferenceIds = ref([]);
+/** The document's citation style: it gives every citation its text and the
+ *  cited references (`bibliography`) their order and formatting. */
+const {
+	styleId: citationStyleId,
+	isLoadingStyle: isLoadingCitationStyle,
+	hasStyleError: hasCitationStyleError,
+	bibliography,
+	getFormatter: getCitationFormatter,
+	setStyle: setCitationStyle,
+	restoreStyle: restoreCitationStyle,
+	updateReferences: updateCitationReferences,
+	updateBibliography,
+	relabelDocument,
+	getGeneratedLabel,
+} = useCitationStyle(editorRef, {
+	references,
+	locale: props.locale,
+});
+const citationStyleOptions = CITATION_STYLES.map((style) => ({
+	value: style.id,
+	label: style.label,
+}));
+// Fetch the citation processor while the editor's own data is loading. A
+// failure shows when the document's style is put in place.
+loadCiteProc().catch(() => {});
+
+/** The citation the selection is on, for the Selected Element panel. */
+const selectedCitation = ref(null);
+/** What that citation shows when its text is generated. */
+const selectedCitationLabel = ref('');
+/** Whether the editor has a cursor for the list's "Cite" buttons to insert at. */
+const canInsertCitation = ref(false);
 const currentDocument = ref(null);
 const savedDocumentSerialized = ref('');
 const isDirty = ref(false);
@@ -264,10 +357,14 @@ const bodyTextFile = ref(null);
  * --------------------------------- */
 const ALWAYS_ON_FEATURES = [
 	createFigureFeature({imageUpload: {uploadFile: handleFigureUpload}}),
+	// Keeps the cursor or the selected text visible while the focus is in
+	// the sidebar, e.g. on the References header or a "Cite" button.
+	ghostCursorFeature,
 ];
 
 const getSelectedFeatures = () => [
 	...ALWAYS_ON_FEATURES,
+	createCitationStyleFeature(getCitationFormatter),
 	...ALL_OPTIONAL_FEATURES,
 ];
 
@@ -320,10 +417,25 @@ onMounted(async () => {
 	await applyFeatureConfiguration();
 	editor.addEventListener('editor-change', handleEditorChange);
 	editor.addEventListener('editor-selection-change', handleSelectionChange);
+	// The editor is created when it gets its first document, and has no
+	// cursor until the user places one. Whatever wrote that document last may
+	// have left citation texts behind (an import, an older version);
+	// correcting them is an edit, so the document then shows as changed.
+	editor.addEventListener('editor-ready', () => {
+		canInsertCitation.value = false;
+		relabelDocument();
+		updateBibliography();
+	});
 
 	await bodyTextRequest;
-	if (bodyTextData.value) {
-		loadDocument(bodyTextData.value);
+	const stored = bodyTextData.value
+		? parseStoredBodyText(bodyTextData.value)
+		: null;
+	// The document's style is put in place first, so that its citations are
+	// checked once, in that style.
+	await restoreCitationStyle(stored?.citationStyle ?? DEFAULT_STYLE);
+	if (stored?.doc) {
+		loadDocument(bodyTextData.value, stored.doc);
 	}
 	await runImport();
 });
@@ -357,7 +469,9 @@ function handleAccordionToggle(sectionKey, event) {
 	const details = event.target;
 	if (details?.open) {
 		openAccordionSection.value = sectionKey;
-	} else {
+	} else if (openAccordionSection.value === sectionKey) {
+		// Opening another section also closes this one; only a section the
+		// user closed themselves leaves nothing open.
 		openAccordionSection.value = null;
 	}
 }
@@ -369,12 +483,7 @@ function handleAccordionToggle(sectionKey, event) {
  * Put the body-text record from the server into the editor and reset the
  * saved/dirty state to it. Called once, after the editor is ready.
  */
-function loadDocument(record) {
-	const documentContent =
-		typeof record.bodyTextContent === 'string'
-			? JSON.parse(record.bodyTextContent)
-			: record.bodyTextContent;
-
+function loadDocument(record, documentContent) {
 	const dependentFiles = (record.dependentFiles || []).map((f) => ({
 		id: f.id,
 		url: f.url,
@@ -395,7 +504,7 @@ function loadDocument(record) {
 		references: references.value,
 	};
 	currentDocument.value = documentContent;
-	savedDocumentSerialized.value = serializeDocument(documentContent);
+	savedDocumentSerialized.value = serializeBodyText(documentContent);
 	isDirty.value = false;
 	bodyTextFile.value = record;
 	queueMicrotask(() => syncReferenceListHighlight());
@@ -407,12 +516,52 @@ function loadDocument(record) {
  * rendering and the selection editor see the same set as the sidebar. The
  * unchanged `doc` is skipped by the editor's deep-equality check.
  */
-watch(references, (refs) => {
+watch(references, async (refs) => {
 	const editor = editorRef.value;
 	if (!editor || !currentDocument.value) return;
 	editor.doc = {doc: currentDocument.value, references: refs};
+	// The editor takes this in on its next update, document included, so
+	// citations rewritten before that would be put back as they are here.
+	await editor.updateComplete;
+	updateCitationReferences();
 	syncReferenceListHighlight();
 });
+
+/** --------------------------------
+ * Stored body text
+ * --------------------------------- */
+/**
+ * The body text is stored as `{doc, citationStyle}`: the editor's document
+ * and what is kept along with it.
+ */
+function parseStoredBodyText(record) {
+	return typeof record.bodyTextContent === 'string'
+		? JSON.parse(record.bodyTextContent)
+		: record.bodyTextContent;
+}
+
+function serializeBodyText(doc) {
+	return serializeDocument({doc, citationStyle: citationStyleId.value});
+}
+
+function updateDirtyState() {
+	isDirty.value =
+		serializeBodyText(currentDocument.value) !== savedDocumentSerialized.value;
+}
+
+/** --------------------------------
+ * Citation style
+ * --------------------------------- */
+/**
+ * The style dropdown: rewrite the citations and the reference list. The
+ * style is saved with the document, so choosing another one is a change to
+ * save, also when there is no citation to rewrite.
+ */
+async function changeCitationStyle(styleId) {
+	await setCitationStyle(styleId);
+	updateDirtyState();
+	syncSelectedCitation();
+}
 
 /** --------------------------------
  * Editor Event Handlers
@@ -420,34 +569,54 @@ watch(references, (refs) => {
 function handleEditorChange(event) {
 	const updatedDoc = event.detail?.doc ?? null;
 	currentDocument.value = updatedDoc;
-	isDirty.value =
-		serializeDocument(updatedDoc) !== savedDocumentSerialized.value;
+	updateDirtyState();
+	updateBibliography();
+	syncSelectedCitation();
 	syncReferenceListHighlight();
 }
 
-function handleSelectionChange(event) {
-	const selection = event.detail;
-	const hasRange =
-		selection &&
-		(typeof selection.anchor === 'number' ||
-			typeof selection.from === 'number') &&
-		(selection.anchor ?? selection.from) !== (selection.head ?? selection.to);
-	const hasNode =
-		selection && (selection.node != null || selection.jsonID === 'node');
-
-	if (hasRange || hasNode) {
+function handleSelectionChange() {
+	// Selecting an element as a whole (a citation, a figure) shows its
+	// panel. Selecting text does not: the reference list has to stay open
+	// for a reference to be dragged onto the selected text. The event only
+	// tells where the selection is, so the editor is asked what it is.
+	if (editorRef.value?.editorView?.state.selection.node) {
 		openAccordionSection.value = 'selected-element';
 	}
+	canInsertCitation.value = true;
+	syncSelectedCitation();
 	syncReferenceListHighlight();
+}
+
+function syncSelectedCitation() {
+	const citation = getSelectedCitation(editorRef.value?.editorView);
+	selectedCitation.value = citation;
+	selectedCitationLabel.value = citation
+		? getGeneratedLabel(citation.index)
+		: '';
+}
+
+/**
+ * Give the selected citation a custom text, or with an empty text turn it
+ * back into a generated one (the citation style then fills in its text).
+ */
+function saveSelectedCitation({customText}) {
+	const commands = editorRef.value?.commands?.commands;
+	const position = selectedCitation.value?.position;
+	if (!commands?.updateCitationNode || position == null) return;
+	commands.updateCitationNode(position, {
+		attrs: {citationMode: customText ? 'custom' : 'generated'},
+		content: customText,
+	});
+	// The update replaces the node, which drops the selection it had.
+	commands.selectCitation?.(position, {scroll: false});
 }
 
 function syncReferenceListHighlight() {
-	const refList = document.getElementById('sciflow-references');
-	if (!refList || typeof refList.highlight !== 'function') return;
 	const view = editorRef.value?.editorView;
 	const doc = editorRef.value?.document ?? view?.state?.doc;
 	if (!doc) {
-		refList.highlight([]);
+		highlightedReferenceIds.value = [];
 		return;
 	}
 	const selection = view?.state?.selection;
@@ -455,10 +624,23 @@ function syncReferenceListHighlight() {
 	const to = selection?.head ?? selection?.to;
 	const hasRange =
 		typeof from === 'number' && typeof to === 'number' && from !== to;
-	const ids = hasRange
+	highlightedReferenceIds.value = hasRange
 		? getCitedReferenceIds(doc, from, to)
 		: getCitedReferenceIds(doc);
-	refList.highlight(ids);
+}
+
+/**
+ * The list's "Cite" button: inserts a citation of the reference at the
+ * cursor, in place of any selected text.
+ */
+function citeReference(referenceId) {
+	const commands = editorRef.value?.commands?.commands;
+	if (!commands?.insertCitation) return;
+	commands.insertCitation({
+		items: [{id: referenceId}],
+		id: referenceId,
+	});
+	commands.focus();
 }
 
 /** --------------------------------
@@ -472,7 +654,7 @@ async function saveDocument() {
 
 async function persistDocument(doc) {
 	if (!doc) return false;
-	const serialized = serializeDocument(doc);
+	const serialized = serializeBodyText(doc);
 	const formData = new FormData();
 	formData.append('bodyText', serialized);
 	const {data, fetch} = useFetch(bodyTextApiUrl, {
@@ -484,8 +666,7 @@ async function persistDocument(doc) {
 
 	bodyTextFile.value = data.value;
 	savedDocumentSerialized.value = serialized;
-	isDirty.value =
-		serializeDocument(currentDocument.value) !== savedDocumentSerialized.value;
+	updateDirtyState();
 	isSaved.value = true;
 	setTimeout(() => (isSaved.value = false), 1500);
 	return true;
@@ -576,6 +757,7 @@ function applyImportedDocument(doc, uploadedFiles) {
 		files: [...uploadedFiles],
 		references: references.value,
 	};
+	editor.updateComplete.then(relabelDocument);
 	editor.editorView?.focus?.();
 }
 
@@ -644,6 +826,12 @@ defineExpose({isDirty, getHTML, exitFullscreen});
 	z-index: 1000;
 	background: var(--sbt-main-bg);
 	overflow: hidden;
+}
+
+/* Focusable in fullscreen (tabindex -1), so pressing on a reference to drag
+   keeps the focus here instead of the focus trap cancelling the drag. */
+.sciflow-body-text--fullscreen:focus {
+	outline: none;
 }
 
 .sciflow-body-text--fullscreen .sciflow-body-text__sidebar {
@@ -850,7 +1038,29 @@ defineExpose({isDirty, getHTML, exitFullscreen});
 	color: var(--sbt-muted);
 }
 
-/* sciflow-editor and sciflow-reference-list - use :deep() for web components */
+.sciflow-body-text__style-label {
+	display: block;
+	margin-bottom: 0.25rem;
+	font-size: 0.85rem;
+	font-weight: 600;
+}
+
+.sciflow-body-text__style-select {
+	margin-bottom: 0.75rem;
+}
+
+/* A reference as the citation processor formats it: a numbered style puts
+   the number and the entry in two blocks, which here follow each other. */
+.sciflow-body-text :deep(.bodyTextReferenceEntry .csl-left-margin),
+.sciflow-body-text :deep(.bodyTextReferenceEntry .csl-right-inline) {
+	display: inline;
+}
+
+.sciflow-body-text :deep(.bodyTextReferenceEntry .csl-left-margin)::after {
+	content: ' ';
+}
+
+/* sciflow-editor - use :deep() for web components */
 .sciflow-body-text :deep(sciflow-editor) {
 	--sciflow-editor-background: var(--sbt-main-bg);
 	--sciflow-editor-border: transparent;
@@ -885,52 +1095,10 @@ defineExpose({isDirty, getHTML, exitFullscreen});
 	background: var(--sbt-muted);
 }
 
-.sciflow-body-text :deep(sciflow-reference-list)::part(list) {
-	display: grid;
-	gap: 0.5rem;
-	padding: 0;
-}
-
-.sciflow-body-text :deep(sciflow-reference-list)::part(item) {
-	display: grid;
-	gap: 0.3rem;
-	padding: 0.6rem 0.75rem;
-	border-radius: 8px;
-	border: 1px solid var(--sbt-sidebar-border);
-	background: var(--sbt-main-bg);
-	min-height: 60px;
-	min-width: 0;
-	overflow: hidden;
-}
-
-.sciflow-body-text :deep(sciflow-reference-list)::part(title) {
-	font-weight: 600;
-	font-size: 0.9rem;
-	line-height: 1.3;
-	color: var(--sbt-main-fg);
-	overflow-wrap: break-word;
-	word-break: break-word;
-}
-
-.sciflow-body-text :deep(sciflow-reference-list)::part(meta-chip) {
-	display: inline-flex;
-	align-items: center;
-	gap: 0.3rem;
-	padding: 0.15rem 0.4rem;
-	border-radius: 999px;
-	background: rgba(30, 58, 95, 0.12);
-	color: var(--sbt-bar);
-	font-weight: 500;
-	font-size: 0.75rem;
-}
-
 @media (prefers-color-scheme: dark) {
 	.sciflow-body-text :deep(sciflow-formatbar) {
 		--sciflow-formatbar-button-hover: rgba(59, 130, 246, 0.2);
 		--sciflow-formatbar-button-active-background: rgba(96, 165, 250, 0.2);
-	}
-	.sciflow-body-text :deep(sciflow-reference-list)::part(meta-chip) {
-		background: rgba(96, 165, 250, 0.25);
 	}
 }
 

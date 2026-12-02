@@ -173,7 +173,8 @@ function transformCitationsForEditor(citations) {
 }
 
 /**
- * Stable JSON serialization of a document for dirty-state comparison.
+ * JSON serialization of the body text, for saving and for telling whether
+ * it has changed since.
  */
 function serializeDocument(doc) {
 	if (!doc || typeof doc !== 'object') return '';
