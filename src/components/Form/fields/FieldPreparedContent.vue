@@ -169,7 +169,10 @@ export default {
 			this.$emit('change', name, prop, newVal, localeKey);
 		},
 		insert(text) {
-			this.$refs.textarea.$refs.editor.editor.insertContent(text);
+			const textarea = this.$refs.textarea;
+			textarea.$refs.editor.editor.insertContent(
+				textarea.normalizeContent(text)
+			);
 			this.$modal.hide(this.preparedContentId);
 		},
 		resetFocus() {
