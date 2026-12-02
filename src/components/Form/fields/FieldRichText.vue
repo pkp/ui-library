@@ -81,6 +81,8 @@ export default {
 					valid_elements: this.validElements,
 
 					setup: (editor) => {
+						init.setup(editor);
+
 						// Disable new line by preventing enter key
 						editor.on('keyDown', (event) => {
 							if (parseInt(event.keyCode) === 13) {

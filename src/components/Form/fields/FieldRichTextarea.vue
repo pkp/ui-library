@@ -102,6 +102,33 @@ import Editor from '@tinymce/tinymce-vue';
 import FieldBase from './FieldBase.vue';
 import debounce from 'debounce';
 
+/**
+ * Normalize content before it is set in the editor
+ */
+function normalizeContent(text) {
+	if (typeof text !== 'string') {
+		return text;
+	}
+	return text
+		.replace(/\uFEFF/g, '')
+		.replace(/(data)-(mce-)/gi, '$1&#45;$2')
+		.replace(/mce:protected /g, 'mce&#58;protected ')
+		.replace(/s(?=rcdoc)/gi, (s) => '&#' + s.charCodeAt(0) + ';');
+}
+
+function normalizeIncomingContent(editor) {
+	editor.on('BeforeSetContent', (e) => {
+		if (
+			typeof e.content !== 'string' ||
+			e.format === 'raw' ||
+			(e.selection && !e.paste)
+		) {
+			return;
+		}
+		e.content = normalizeContent(e.content);
+	});
+}
+
 export default {
 	name: 'FieldRichTextarea',
 	extends: FieldBase,
@@ -243,6 +270,13 @@ export default {
 					editor.fire('blur');
 				},
 				...this.init,
+				// Run the setup of the init prop as well
+				setup: (editor) => {
+					normalizeIncomingContent(editor);
+					if (this.init.setup) {
+						this.init.setup(editor);
+					}
+				},
 			};
 		},
 		/**
@@ -253,6 +287,16 @@ export default {
 		},
 	},
 	methods: {
+		/**
+		 * Normalize content before it is inserted into the editor
+		 *
+		 * @param {String} text
+		 * @return {String}
+		 */
+		normalizeContent(text) {
+			return normalizeContent(text);
+		},
+
 		/**
 		 * When the input control loses focus
 		 */
