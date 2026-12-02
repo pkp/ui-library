@@ -1102,8 +1102,25 @@ window.pkp = {
 		'publication.bodyText.import.warnings':
 			'{$count} part(s) of the document need attention. Unconverted blocks are marked in the document.',
 		'publication.bodyText.outline': 'Document Outline',
+		'publication.bodyText.citation.customText': 'Custom citation text',
+		'publication.bodyText.citation.customText.description':
+			'Leave empty to show what the citation style gives this citation ({$number}), which is kept up to date. Text entered here is shown as it is and is no longer updated.',
+		'publication.bodyText.citation.missingReference':
+			'Reference {$id} is no longer in the reference list.',
+		'publication.bodyText.citation.references': 'Cited references',
+		'publication.bodyText.citationStyle': 'Citation style',
+		'publication.bodyText.citationStyle.error':
+			'The citation style could not be loaded.',
+		'publication.bodyText.citationStyle.loading': 'Loading the citation style…',
+		'publication.bodyText.references.cite': 'Cite',
+		'publication.bodyText.references.cited': 'Cited ({$count})',
+		'publication.bodyText.references.drag': 'Drag',
 		'publication.bodyText.references.dragHint':
 			'Drag references into the editor to place an in-text citation.',
+		'publication.bodyText.references.empty': 'No references yet.',
+		'publication.bodyText.references.notCited': 'Not cited yet ({$count})',
+		'publication.bodyText.references.unstructured':
+			'No structured data, so the citation style cannot format this reference.',
 		'publication.bodyText.selectedElement': 'Selected Element',
 		'publication.categories.description':
 			'Assign categories to help organize and filter this publication.',

@@ -5,6 +5,7 @@
 			:submission-id="props.submission.id"
 			:publication-id="props.publication.id"
 			:citations="props.publication.citations"
+			:locale="props.publication.locale"
 			:import-file="importFile"
 			@import-finished="clearImportParams"
 		>
