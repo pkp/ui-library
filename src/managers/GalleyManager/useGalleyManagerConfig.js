@@ -174,7 +174,10 @@ export function useGalleyManagerConfig() {
 			});
 		}
 
-		if (config.permittedActions.includes(Actions.GALLEY_CHANGE_FILE)) {
+		if (
+			config.permittedActions.includes(Actions.GALLEY_CHANGE_FILE) &&
+			!galley.urlRemote
+		) {
 			actions.push({
 				label: t('submission.changeFile'),
 				name: Actions.GALLEY_CHANGE_FILE,
