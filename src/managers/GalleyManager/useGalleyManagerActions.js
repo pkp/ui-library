@@ -50,11 +50,14 @@ export function useGalleyManagerActions({galleyGridComponent}) {
 			: null;
 
 		if (!galley || galley.urlRemote || galley.submissionFileId) {
-			finishedCallback();
+			finishedCallback(closeData);
 			return;
 		}
 
-		galleyChangeFile({submission, publication, galley}, finishedCallback);
+		// The wizard closes with no changes of its own, which would hide the save
+		galleyChangeFile({submission, publication, galley}, () =>
+			finishedCallback(),
+		);
 	}
 
 	async function fetchGalley({submission, publication, galleyId}) {
