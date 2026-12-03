@@ -2,6 +2,7 @@ import {useLocalize} from '@/composables/useLocalize';
 import {useLegacyGridUrl} from '@/composables/useLegacyGridUrl';
 import {useModal} from '@/composables/useModal';
 import {useFetch, getCSRFToken} from '@/composables/useFetch';
+import {useUrl} from '@/composables/useUrl';
 export const Actions = {
 	GALLEY_LIST: 'galleyList',
 	GALLEY_ADD: 'galleyAdd',
@@ -25,20 +26,48 @@ export function useGalleyManagerActions({galleyGridComponent}) {
 			},
 		});
 
-		openLegacyModal({title: t('submission.layout.newGalley')}, (closeData) => {
-			if (closeData.dataChanged[0]) {
-				galleyChangeFile(
-					{
-						submission,
-						publication,
-						galley: {id: closeData.dataChanged[0]},
-					},
-					finishedCallback,
-				);
-			} else {
-				finishedCallback();
-			}
-		});
+		openLegacyModal({title: t('submission.layout.newGalley')}, (closeData) =>
+			openUploadWizardIfNeeded(
+				{submission, publication, closeData},
+				finishedCallback,
+			),
+		);
+	}
+
+	/**
+	 * Prompt for the galley file once the galley form is saved, unless the
+	 * galley is hosted elsewhere or already has a file of its own.
+	 */
+	async function openUploadWizardIfNeeded(
+		{submission, publication, closeData},
+		finishedCallback,
+	) {
+		// The legacy modal reports the galley id as a string
+		const galleyId = Number(closeData?.dataChanged?.[0]);
+		const galley = galleyId
+			? await fetchGalley({submission, publication, galleyId})
+			: null;
+
+		if (!galley || galley.urlRemote || galley.submissionFileId) {
+			finishedCallback();
+			return;
+		}
+
+		galleyChangeFile({submission, publication, galley}, finishedCallback);
+	}
+
+	async function fetchGalley({submission, publication, galleyId}) {
+		const {apiUrl} = useUrl(
+			`submissions/${submission.id}/publications/${publication.id}`,
+		);
+		const {fetch, data, isSuccess} = useFetch(apiUrl);
+		await fetch();
+
+		if (!isSuccess.value) {
+			return null;
+		}
+
+		return data.value?.galleys?.find((galley) => galley.id === galleyId);
 	}
 
 	function galleyChangeFile({galley, submission}, finishedCallback) {
@@ -78,7 +107,12 @@ export function useGalleyManagerActions({galleyGridComponent}) {
 			},
 		});
 
-		openLegacyModal({title: t('submission.upload.proof')}, finishedCallback);
+		openLegacyModal({title: t('submission.upload.proof')}, (closeData) =>
+			openUploadWizardIfNeeded(
+				{submission, publication, closeData},
+				finishedCallback,
+			),
+		);
 	}
 
 	function galleyView({submission, publication, galley}, finishedCallback) {
