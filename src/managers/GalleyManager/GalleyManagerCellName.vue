@@ -5,7 +5,7 @@
 
 			<span class="ms-2 text-base-normal">
 				<a
-					v-if="galley?.file?.url"
+					v-if="!galley.urlRemote && galley?.file?.url"
 					class="hover:underline"
 					target="_blank"
 					:href="galley.file.url"
@@ -26,6 +26,7 @@ import Icon from '@/components/Icon/Icon.vue';
 const props = defineProps({galley: {type: Object, required: true}});
 
 const fileIcon = computed(() =>
+	!props.galley.urlRemote &&
 	!!pkp.documentTypeIcons &&
 	!!pkp.documentTypeIcons[props.galley?.file?.documentType]
 		? pkp.documentTypeIcons[props.galley?.file?.documentType]
