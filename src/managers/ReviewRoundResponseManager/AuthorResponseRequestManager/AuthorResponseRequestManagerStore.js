@@ -5,7 +5,7 @@ import {useExtender} from '@/composables/useExtender';
 import {useUrlSearchParams} from '@vueuse/core';
 import {useUrl} from '@/composables/useUrl';
 import {
-	CompletedReviewAssignmentStatuses,
+	ConfirmedReviewAssignmentStatuses,
 	useSubmission,
 } from '@/composables/useSubmission';
 import {useFetch} from '@/composables/useFetch';
@@ -110,7 +110,7 @@ export const useReviewRoundAuthorResponseRequestStore = defineComponentStore(
 		 *
 		 * Response can be requested if at least one of the following conditions are met:
 		 * 1. The system requires a minimum number of reviews to be considered, and that minimum has been met.
-		 * 2. All review assignments are completed.
+		 * 2. All review assignments are confirmed.
 		 * 3. The review round status is either accepted or revisions were requested.
 		 * 4. An author response does not already exist.
 		 *
@@ -131,10 +131,10 @@ export const useReviewRoundAuthorResponseRequestStore = defineComponentStore(
 				),
 			);
 
-			const areAllReviewAssignmentsCompleted =
+			const areAllReviewAssignmentsConfirmed =
 				!!reviewAssignments.length &&
 				reviewAssignments.every((reviewAssignment) =>
-					CompletedReviewAssignmentStatuses.includes(reviewAssignment.statusId),
+					ConfirmedReviewAssignmentStatuses.includes(reviewAssignment.statusId),
 				);
 
 			const passesMinimumReviewsCheck =
@@ -142,7 +142,7 @@ export const useReviewRoundAuthorResponseRequestStore = defineComponentStore(
 
 			return (
 				!reviewHasResponse.value &&
-				(passesMinimumReviewsCheck || areAllReviewAssignmentsCompleted)
+				(passesMinimumReviewsCheck || areAllReviewAssignmentsConfirmed)
 			);
 		});
 
