@@ -15,7 +15,9 @@
 				})
 			}}
 		</span>
-		<span v-else>{{ t('submission.dashboard.view.awaitingReviews') }}</span>
+		<span v-else>
+			{{ t('submission.dashboard.view.awaitingReviewsOrConfirmation') }}
+		</span>
 	</TableCell>
 </template>
 
