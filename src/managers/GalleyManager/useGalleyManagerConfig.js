@@ -155,7 +155,7 @@ export function useGalleyManagerConfig() {
 		return actions;
 	}
 
-	function getItemActions({config, publication}) {
+	function getItemActions({config, publication, galley}) {
 		const actions = [];
 
 		if (config.permittedActions.includes(Actions.GALLEY_EDIT)) {
@@ -172,7 +172,10 @@ export function useGalleyManagerConfig() {
 			});
 		}
 
-		if (config.permittedActions.includes(Actions.GALLEY_CHANGE_FILE)) {
+		if (
+			config.permittedActions.includes(Actions.GALLEY_CHANGE_FILE) &&
+			!galley.urlRemote
+		) {
 			actions.push({
 				label: t('submission.changeFile'),
 				name: Actions.GALLEY_CHANGE_FILE,
