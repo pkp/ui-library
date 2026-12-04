@@ -187,6 +187,7 @@ export function useGalleyManagerConfig() {
 
 		if (
 			config.permittedActions.includes(Actions.GALLEY_MORE_INFO) &&
+			!galley.urlRemote &&
 			galley.submissionFileId
 		) {
 			actions.push({

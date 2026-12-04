@@ -2,13 +2,15 @@
 	<TableCell>
 		<div class="flex flex-wrap items-center gap-y-2">
 			<FileTypeIcon
-				:document-type="galley?.file?.documentType"
+				:document-type="
+					galley.urlRemote ? undefined : galley?.file?.documentType
+				"
 				class="h-6 w-6 flex-none text-heading"
 			/>
 
 			<span class="ms-2 text-base-normal">
 				<a
-					v-if="galley?.file?.url"
+					v-if="!galley.urlRemote && galley?.file?.url"
 					class="hover:underline"
 					target="_blank"
 					:href="galley.file.url"
@@ -18,14 +20,18 @@
 				<template v-else>{{ galley.label }}</template>
 			</span>
 			<Badge
-				v-if="galley.generatedFrom === 'editor'"
+				v-if="!galley.urlRemote && galley.generatedFrom === 'editor'"
 				class="ms-2"
 				size-variant="compact"
 			>
 				{{ t('galley.generatedFrom.textEditor') }}
 			</Badge>
 			<Badge
-				v-if="galley.generatedFrom === 'editor' && galley.revisionCount > 1"
+				v-if="
+					!galley.urlRemote &&
+					galley.generatedFrom === 'editor' &&
+					galley.revisionCount > 1
+				"
 				class="ms-2"
 				size-variant="compact"
 			>
