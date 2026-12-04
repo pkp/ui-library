@@ -1,7 +1,27 @@
 import {t} from '@/utils/i18n';
 
+/**
+ * Convert PHP's upload_max_filesize (e.g. "50M", "2G", "1024K") to whole MB.
+ * Falls back to 2 MB if the value is unavailable or invalid.
+ */
+function getMaxFilesizeMB() {
+	const match = String(globalThis.pkp?.const?.UPLOAD_MAX_FILESIZE ?? '')
+		.trim()
+		.match(/^(\d+)\s*([kmg]?)b?$/i);
+	if (!match) {
+		return 2;
+	}
+	const value = parseInt(match[1], 10);
+	const mb = {
+		'': value / (1024 * 1024),
+		k: value / 1024,
+		m: value,
+		g: value * 1024,
+	}[match[2].toLowerCase()];
+	return Math.max(Math.floor(mb), 1);
+}
+
 const defaultDropzoneOptions = {
-	maxFilesize: 2,
 	url: '',
 	dropzoneDictDefaultMessage: t('form.dropzone.dictDefaultMessage'),
 	dropzoneDictFallbackMessage: t('form.dropzone.dictFallbackMessage'),
@@ -20,6 +40,7 @@ const defaultDropzoneOptions = {
 
 export function createDropzoneOptions(overrides = {}) {
 	return {
+		maxFilesize: getMaxFilesizeMB(),
 		...defaultDropzoneOptions,
 		...overrides,
 	};
