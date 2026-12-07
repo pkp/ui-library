@@ -16,6 +16,11 @@
 				{{ t('submission.reviewRound.authorResponse.noteForEditor') }}
 			</span>
 		</template>
+		<template #post-description>
+			<p v-if="modifiedByMessage" class="text-lg-normal text-secondary">
+				{{ modifiedByMessage }}
+			</p>
+		</template>
 		<SideModalLayoutBasic>
 			<PkpForm
 				v-bind="form"
@@ -70,6 +75,7 @@ const {
 	set,
 	isAuthor,
 	isEditor,
+	modifiedByMessage,
 	isCompleted,
 	isSavingCompletionStatus,
 	modifyResponse,

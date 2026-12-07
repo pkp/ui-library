@@ -671,6 +671,8 @@ window.pkp = {
 			'Current Review Files For Round {$round}',
 		'editor.submission.reviewRound.authorResponse.awaitingResponse':
 			'Waiting for the author to respond.',
+		'editor.submission.reviewRound.authorResponse.lastModifiedBy':
+			'Last modified by {$userFullName}',
 		'editor.submission.reviewRound.authorResponse.completedBy':
 			'Response completed by {$userFullName}',
 		'editor.submission.reviewRound.authorResponse.noActiveAuthors':
@@ -679,6 +681,8 @@ window.pkp = {
 			'Response Requested',
 		'editor.submission.reviewRound.authorResponse.submittedOn':
 			'Response submitted on {$date}',
+		'editor.submission.reviewRound.authorResponse.requestSentOn':
+			'Request sent on {$date}.',
 		'editor.submission.reviewRound.authorResponse.viewResponse':
 			'View Response',
 		'editor.submission.reviewerSuggestions': 'Reviewers Suggested by Author',

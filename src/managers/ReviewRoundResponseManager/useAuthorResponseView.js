@@ -1,3 +1,4 @@
+import {computed} from 'vue';
 import {useLocalize} from '@/composables/useLocalize';
 import {useModal} from '@/composables/useModal';
 import {useNotify} from '@/composables/useNotify';
@@ -36,6 +37,16 @@ export function useAuthorResponseView({
 			{submission, stageId, reviewRound, authorOptions},
 			{inDisplayMode: true},
 		);
+
+	const modifiedByMessage = computed(() => {
+		const fullName = authorResponse.value?.lastModifiedByUser?.fullName;
+
+		return fullName
+			? t('editor.submission.reviewRound.authorResponse.lastModifiedBy', {
+					userFullName: fullName,
+				})
+			: null;
+	});
 
 	// Only the modal's own data; the response table reloads when the modal closes
 	async function reloadAuthorResponse() {
@@ -132,6 +143,7 @@ export function useAuthorResponseView({
 		set,
 		isAuthor,
 		isEditor,
+		modifiedByMessage,
 		isCompleted,
 		isSavingCompletionStatus,
 		modifyResponse,
