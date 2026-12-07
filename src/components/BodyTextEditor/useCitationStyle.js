@@ -5,7 +5,7 @@ import {
 	neededCslLocales,
 	resolveCslLocale,
 } from './citationFormatters.js';
-import {DEFAULT_STYLE, isCitationStyle} from './citationStyles.js';
+import {isCitationStyle} from './citationStyles.js';
 import {
 	loadCiteProc,
 	loadCslLocaleIndex,
@@ -20,7 +20,7 @@ import {
  * The text of every citation is written into the document, so what is saved
  * and exported already carries it; moving or removing a citation updates
  * the others. The text is what the citation style prescribes: a number such
- * as `[1]` in the default style, "(Doe, 2020)" in an author-date style.
+ * as `[1]` in a numbered style, "(Doe, 2020)" in an author-date style.
  *
  * A citation in `custom` mode keeps the text it was given.
  */
@@ -38,7 +38,7 @@ import {
  */
 export function useCitationStyle(editorRef, {references, locale}) {
 	/** The id of the style in use, one of `CITATION_STYLES`. */
-	const styleId = ref(DEFAULT_STYLE);
+	const styleId = ref(null);
 	/** Set while a style is being loaded. */
 	const isLoadingStyle = ref(false);
 	/** Set when the last style could not be loaded. */
@@ -66,10 +66,8 @@ export function useCitationStyle(editorRef, {references, locale}) {
 	 * Resolves to whether the style is now in use. One switch at a time: the
 	 * style select is disabled while a style loads.
 	 */
-	async function setStyle(requestedStyleId) {
-		const newStyleId = isCitationStyle(requestedStyleId)
-			? requestedStyleId
-			: DEFAULT_STYLE;
+	async function setStyle(newStyleId) {
+		if (!isCitationStyle(newStyleId)) return false;
 		hasStyleError.value = false;
 		isLoadingStyle.value = true;
 		try {
