@@ -175,6 +175,7 @@
  * --------------------------------- */
 import {ref, computed, watch, onMounted, nextTick} from 'vue';
 import * as sciFlowEditor from '@sciflow/editor-start/bundle';
+import {manuscript} from '@sciflow/pandoc-ast';
 import PkpButton from '@/components/Button/Button.vue';
 import Icon from '@/components/Icon/Icon.vue';
 import Badge from '@/components/Badge/Badge.vue';
@@ -512,6 +513,12 @@ function handleAccordionToggle(sectionKey, event) {
  * saved/dirty state to it. Called once, after the editor is ready.
  */
 function loadDocument(record, documentContent) {
+	// Opening an empty translation shouldn't prompt the user to save it.
+	const isBlank =
+		documentContent.type === 'doc' && !documentContent.content?.length;
+	const initialDoc = isBlank
+		? manuscript.nodeFromJSON(documentContent).toJSON()
+		: documentContent;
 	const dependentFiles = (record.dependentFiles || []).map((f) => ({
 		id: f.id,
 		url: f.url,
@@ -527,12 +534,12 @@ function loadDocument(record, documentContent) {
 		console.warn('[sciflow] Missing resources:', missing);
 	}
 	editorRef.value.doc = {
-		doc: documentContent,
+		doc: initialDoc,
 		files: dependentFiles,
 		references: references.value,
 	};
-	currentDocument.value = documentContent;
-	savedDocumentSerialized.value = serializeBodyText(documentContent);
+	currentDocument.value = initialDoc;
+	savedDocumentSerialized.value = serializeBodyText(initialDoc);
 	isDirty.value = false;
 	bodyTextFile.value = record;
 	queueMicrotask(() => syncReferenceListHighlight());
