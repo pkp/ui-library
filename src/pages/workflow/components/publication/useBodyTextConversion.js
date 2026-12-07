@@ -1,5 +1,8 @@
 import {ref} from 'vue';
-import {preparePDFHTML} from './WorkflowPublicationBodyTextPDF.js';
+import {
+	preparePDFHTML,
+	htmlLanguage,
+} from './WorkflowPublicationBodyTextPDF.js';
 import {bodyTextMathStyles} from '@/components/BodyTextEditor/useBodyTextEditor.js';
 import {useFetch} from '@/composables/useFetch';
 import {useModal} from '@/composables/useModal';
@@ -11,6 +14,7 @@ export function useBodyTextConversion({
 	submissionId,
 	publicationId,
 	getHTML,
+	getLocale,
 	onGalleySaved,
 }) {
 	const {t} = useLocalize();
@@ -20,6 +24,7 @@ export function useBodyTextConversion({
 	);
 	const isPreviewing = ref(false);
 	const previewHTML = ref('');
+	const previewLocale = ref('');
 	const isExporting = ref(false);
 	const exportStatus = ref('');
 
@@ -36,6 +41,7 @@ export function useBodyTextConversion({
 		if (isExporting.value) return;
 		isExporting.value = true;
 		try {
+			previewLocale.value = getLocale();
 			previewHTML.value = await getHTML();
 			isPreviewing.value = true;
 		} catch (error) {
@@ -45,12 +51,13 @@ export function useBodyTextConversion({
 		}
 	}
 
-	async function saveGalley(body, suffix = '') {
+	async function saveGalley(body, locale, suffix = '') {
 		let requestError;
 		const {data, isSuccess, fetch} = useFetch(
 			`${bodyTextApiUrl.value}${suffix}`,
 			{
 				method: 'POST',
+				query: {contentLocale: locale},
 				body,
 				headers: {'Content-Type': body.type},
 				onError: (error) => {
@@ -69,7 +76,7 @@ export function useBodyTextConversion({
 	}
 
 	function savePDF(pdf) {
-		return saveGalley(pdf, '/pdf');
+		return saveGalley(pdf, previewLocale.value, '/pdf');
 	}
 
 	async function exportHTML() {
@@ -77,14 +84,16 @@ export function useBodyTextConversion({
 		isExporting.value = true;
 		exportStatus.value = '';
 		try {
+			const locale = getLocale();
 			const html = preparePDFHTML(await getHTML(), document.baseURI);
 			await saveGalley(
 				new Blob(
 					[
-						`<!doctype html><html><head><meta charset="utf-8"><style>${bodyTextMathStyles}</style></head><body>${html}</body></html>`,
+						`<!doctype html><html lang="${htmlLanguage(locale)}"><head><meta charset="utf-8"><style>${bodyTextMathStyles}</style></head><body>${html}</body></html>`,
 					],
 					{type: 'text/html'},
 				),
+				locale,
 			);
 			exportStatus.value = t('publication.bodyText.exportedToHTML');
 		} catch (error) {
@@ -97,6 +106,7 @@ export function useBodyTextConversion({
 	return {
 		isPreviewing,
 		previewHTML,
+		previewLocale,
 		isExporting,
 		exportStatus,
 		previewPDF,
