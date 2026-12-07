@@ -5,15 +5,18 @@
 		class="pkpFormField pkpFormField--creditRoles"
 	>
 		<div class="pkpFormField__heading">
-			<label :id="labelId" class="pkpFormFieldLabel">
-				{{ t('submission.submit.creditRoles.title', {}) }}
-			</label>
+			<FormFieldLabel
+				:id="labelId"
+				:label="t('submission.submit.creditRoles.title', {})"
+				:is-required="isRequiredNow"
+				:required-label="t('common.required')"
+			/>
 		</div>
 		<div :id="descriptionId" class="pkpFormField__description">
 			{{ t('submission.submit.creditRoles.description', {}) }}
 		</div>
 		<div class="pkpFormField__control pkpFormField--creditRoles__control">
-			<PkpTable :labelled-by="labelId" :described-by="descriptionId">
+			<PkpTable :labelled-by="labelId" :described-by="describedByIds">
 				<TableHeader>
 					<TableColumn id="">
 						{{ t('submission.submit.creditRoles.role', {}) }}
@@ -71,6 +74,11 @@
 					</PkpButton>
 				</template>
 			</PkpTable>
+			<FieldError
+				v-if="fieldErrors.length"
+				:id="errorId"
+				:messages="fieldErrors"
+			/>
 		</div>
 	</div>
 </template>
@@ -85,6 +93,9 @@ import TableBody from '@/components/Table/TableBody.vue';
 import TableRow from '@/components/Table/TableRow.vue';
 import TableColumn from '@/components/Table/TableColumn.vue';
 import TableCell from '@/components/Table/TableCell.vue';
+import FormFieldLabel from '@/components/Form/FormFieldLabel.vue';
+import FieldError from '@/components/Form/FieldError.vue';
+import {useFieldStatus} from '@/components/Form/useFieldStatus';
 import FieldSelect from './FieldSelect.vue';
 
 const props = defineProps({
@@ -107,6 +118,18 @@ const props = defineProps({
 		type: Object,
 		required: true,
 	},
+	/** Whether a value is required. A condition such as `['contributorType', ['PERSON']]` requires it only when another field has one of the values. */
+	isRequired: {
+		type: [Boolean, Array],
+		default: false,
+	},
+	/** Object containing all form errors */
+	allErrors: {
+		type: Object,
+		default() {
+			return {};
+		},
+	},
 });
 
 /**
@@ -114,6 +137,10 @@ const props = defineProps({
  */
 const labelId = useId();
 const descriptionId = useId();
+const {isRequiredNow, fieldErrors, errorId} = useFieldStatus(props);
+const describedByIds = computed(() =>
+	fieldErrors.value.length ? `${descriptionId} ${errorId}` : descriptionId,
+);
 
 const emit = defineEmits(['change']);
 
@@ -130,18 +157,25 @@ const roleOptions = computed(() => {
 	}));
 });
 
+// The value is replaced, not changed in place, so that the form is told about the change
+
 function addCreditRole() {
-	currentValue.value.push({
-		role: props.options.roles[0].value,
-		degree: props.options.degrees[0].value,
-	});
+	currentValue.value = [
+		...currentValue.value,
+		{
+			role: props.options.roles[0].value,
+			degree: props.options.degrees[0].value,
+		},
+	];
 }
 
 function removeCreditRole(index) {
-	currentValue.value.splice(index, 1);
+	currentValue.value = currentValue.value.filter((_, i) => i !== index);
 }
 
 function updateCreditRole(index, fieldName, newValue) {
-	currentValue.value[index][fieldName] = newValue;
+	currentValue.value = currentValue.value.map((creditRole, i) =>
+		i === index ? {...creditRole, [fieldName]: newValue} : creditRole,
+	);
 }
 </script>
