@@ -1,9 +1,7 @@
 <template>
 	<PkpButton
 		is-secondary
-		:is-disabled="
-			!store.canRequestReviewRoundAuthorResponse
-		"
+		:is-disabled="!store.canRequestReviewRoundAuthorResponse"
 		@click="store[action]"
 	>
 		{{ t('editor.submission.reviewRound.RequestResponse') }}
