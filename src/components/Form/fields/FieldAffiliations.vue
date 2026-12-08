@@ -5,15 +5,18 @@
 		class="pkpFormField pkpFormField--affiliations"
 	>
 		<div class="pkpFormField__heading">
-			<label :id="labelId" class="pkpFormFieldLabel">
-				{{ t('user.affiliations', {}) }}
-			</label>
+			<FormFieldLabel
+				:id="labelId"
+				:label="t('user.affiliations', {})"
+				:is-required="isRequiredNow"
+				:required-label="t('common.required')"
+			/>
 		</div>
 		<div :id="descriptionId" class="pkpFormField__description">
 			{{ t('user.affiliations.description', {}) }}
 		</div>
 		<div class="pkpFormField__control pkpFormField--affiliations__control">
-			<PkpTable :labelled-by="labelId" :described-by="descriptionId">
+			<PkpTable :labelled-by="labelId" :described-by="describedByIds">
 				<TableHeader>
 					<TableColumn id="" class="w-[45%]">
 						{{ t('user.affiliations.institution', {}) }}
@@ -244,6 +247,11 @@
 					</TableRow>
 				</TableBody>
 			</PkpTable>
+			<FieldError
+				v-if="fieldErrors.length"
+				:id="errorId"
+				:messages="fieldErrors"
+			/>
 		</div>
 	</div>
 </template>
@@ -254,6 +262,9 @@ import {t} from '@/utils/i18n';
 import {useModal} from '@/composables/useModal';
 import Button from '@/components/Button/Button.vue';
 import DropdownActions from '@/components/DropdownActions/DropdownActions.vue';
+import FormFieldLabel from '@/components/Form/FormFieldLabel.vue';
+import FieldError from '@/components/Form/FieldError.vue';
+import {useFieldStatus} from '@/components/Form/useFieldStatus';
 import FieldText from '@/components/Form/fields/FieldText.vue';
 import FieldAffiliationsRorAutoSuggest from '@/components/Form/fields/FieldAffiliationsRorAutoSuggest.vue';
 import Icon from '@/components/Icon/Icon.vue';
@@ -297,6 +308,11 @@ const props = defineProps({
 		type: Array,
 		default: () => [],
 	},
+	/** Whether a value is required. A condition such as `['contributorType', ['PERSON']]` requires it only when another field has one of the values. */
+	isRequired: {
+		type: [Boolean, Array],
+		default: false,
+	},
 	/** Object containing all form errors */
 	allErrors: {
 		type: Object,
@@ -311,6 +327,10 @@ const props = defineProps({
  */
 const labelId = useId();
 const descriptionId = useId();
+const {isRequiredNow, fieldErrors, errorId} = useFieldStatus(props);
+const describedByIds = computed(() =>
+	fieldErrors.value.length ? `${descriptionId} ${errorId}` : descriptionId,
+);
 
 const authorId = props.authorId;
 const primaryLocale = props.primaryLocale;
@@ -386,7 +406,11 @@ function handleAddToNewAffiliationForm(item) {
 
 function handleInsertToAffiliationsList() {
 	if (Object.hasOwn(newAffiliation.value, 'id')) {
-		currentValue.value.push(JSON.parse(JSON.stringify(newAffiliation.value)));
+		// The value is replaced, not changed in place, so that the form is told about the change
+		currentValue.value = [
+			...currentValue.value,
+			JSON.parse(JSON.stringify(newAffiliation.value)),
+		];
 		if (Object.hasOwn(newAffiliation.value['rorObject'], 'id')) {
 			postRorObject();
 		}
