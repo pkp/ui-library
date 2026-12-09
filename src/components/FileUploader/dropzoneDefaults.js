@@ -1,7 +1,7 @@
 import {t} from '@/utils/i18n';
 
 const defaultDropzoneOptions = {
-	maxFilesize: 2,
+	maxFilesize: pkp?.const?.UPLOAD_MAX_FILESIZE_MB ?? 2,
 	url: '',
 	dropzoneDictDefaultMessage: t('form.dropzone.dictDefaultMessage'),
 	dropzoneDictFallbackMessage: t('form.dropzone.dictFallbackMessage'),
