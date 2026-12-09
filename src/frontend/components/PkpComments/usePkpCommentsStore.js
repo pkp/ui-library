@@ -255,6 +255,10 @@ export const usePkpCommentsStore = defineStore('pkpComments', () => {
 								0,
 								(commentsCountPerPublication.value[publicationId] || 0) - 1,
 							);
+							// An approved comment is also counted in "All Comments (n)".
+							if (comment.isApproved) {
+								allCommentsCount.value = Math.max(0, allCommentsCount.value - 1);
+							}
 						} else {
 							openDialogNetworkError();
 						}
