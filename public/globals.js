@@ -67,6 +67,7 @@ window.pkp = {
 	 * Dummy constants required by components
 	 */
 	const: {
+		UPLOAD_MAX_FILESIZE_MB: 2,
 		ASSOC_TYPE_PRESS: 512,
 		ASSOC_TYPE_REVIEW_ASSIGNMENT: 517,
 		ASSOC_TYPE_CATEGORY: 525,
