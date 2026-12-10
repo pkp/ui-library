@@ -3,14 +3,20 @@
 		<h3 v-if="message.heading" class="mb-2 text-lg-bold text-heading">
 			{{ message.heading }}
 		</h3>
-		<p v-if="message.body1" class="mb-2 text-sm-normal">{{ message.body1 }}</p>
-		<p v-if="message.body" class="text-sm-normal">{{ message.body }}</p>
+		<ul v-if="lines.length > 1" class="list-disc ps-5 text-sm-normal">
+			<li v-for="line in lines" :key="line">{{ line }}</li>
+		</ul>
+		<p v-else-if="lines.length" class="text-sm-normal">{{ lines[0] }}</p>
 	</div>
 </template>
 <script setup>
 import {computed} from 'vue';
 import {useSubmission, StageLabels} from '@/composables/useSubmission.js';
 import {useLocalize} from '@/composables/useLocalize';
+import {useDate} from '@/composables/useDate';
+import {canManageAuthorResponse} from '@/managers/ReviewRoundResponseManager/useAuthorResponse';
+import {useWorkflowStore} from '@/pages/workflow/workflowStore';
+import {DashboardPageTypes} from '@/pages/dashboard/dashboardConstants';
 
 const props = defineProps({
 	submission: {
@@ -23,6 +29,8 @@ const props = defineProps({
 });
 
 const {t} = useLocalize();
+const {formatShortDate} = useDate();
+const workflowStore = useWorkflowStore();
 const {
 	getActiveStage,
 	getStageById,
@@ -43,6 +51,41 @@ function getMessagingStageId(stageId) {
 			?.returnStageId ?? pkp.const.WORKFLOW_STAGE_ID_PRODUCTION
 	);
 }
+
+// Shows until the response is marked as complete: authors see that it was requested or when they submitted it, editors that it is waiting
+const authorResponseNote = computed(() => {
+	const reviewRound = props.submission.reviewRounds?.find(
+		(round) => round.id === props.selectedReviewRoundId,
+	);
+
+	if (!reviewRound) {
+		return null;
+	}
+
+	if (workflowStore.dashboardPage === DashboardPageTypes.MY_SUBMISSIONS) {
+		if (reviewRound.authorResponse?.dateConfirmed) {
+			return null;
+		}
+
+		if (reviewRound.authorResponse) {
+			return t('submission.reviewRound.authorResponse.submittedByYouOn', {
+				date: formatShortDate(reviewRound.authorResponse.createdAt),
+			});
+		}
+
+		return reviewRound.isAuthorResponseRequested
+			? t('submission.reviewRound.authorResponse.requestedFromYou')
+			: null;
+	}
+
+	return canManageAuthorResponse(props.submission, props.selectedStageId) &&
+		reviewRound.authorResponse &&
+		!reviewRound.authorResponse.dateConfirmed
+		? t('editor.submission.roundStatus.authorResponseSubmitted', {
+				userFullName: reviewRound.authorResponse.submittedByUser.fullName,
+			})
+		: null;
+});
 
 const message = computed(() => {
 	// not initiated yet
@@ -173,4 +216,10 @@ const message = computed(() => {
 	}
 	return null;
 });
+
+const lines = computed(() =>
+	[message.value?.body1, message.value?.body, authorResponseNote.value].filter(
+		Boolean,
+	),
+);
 </script>

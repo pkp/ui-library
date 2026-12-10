@@ -10,7 +10,8 @@ import {
 } from '@/composables/useSubmission';
 import {useFetch} from '@/composables/useFetch';
 import {useModal} from '@/composables/useModal';
-import AuthorResponseFormModal from '@/managers/ReviewRoundResponseManager/AuthorResponseFormModal.vue';
+import AuthorResponseViewModal from '@/managers/ReviewRoundResponseManager/AuthorResponseViewModal.vue';
+import {useAuthorResponse} from '@/managers/ReviewRoundResponseManager/useAuthorResponse';
 import {useLocalize} from '@/composables/useLocalize';
 import {useDataChanged} from '@/composables/useDataChanged';
 export const useReviewRoundAuthorResponseRequestStore = defineComponentStore(
@@ -71,11 +72,20 @@ export const useReviewRoundAuthorResponseRequestStore = defineComponentStore(
 			);
 		});
 
+		// Disabled users are left out of participants, so an empty list once loaded means nobody can respond
+		const hasNoActiveAuthors = computed(
+			() => !!participants.value && !authors.value.length,
+		);
+
 		/**
 		 * Determine if the review round has an author response.
 		 */
 		const reviewHasResponse = computed(
 			() => !!reviewRound.value.authorResponse,
+		);
+
+		const isResponseRequested = computed(
+			() => !!reviewRound.value.isAuthorResponseRequested,
 		);
 
 		/**
@@ -141,7 +151,9 @@ export const useReviewRoundAuthorResponseRequestStore = defineComponentStore(
 				shouldMinimumReviewsBeConsidered && hasMinimumReviewsCount;
 
 			return (
+				!!authors.value.length &&
 				!reviewHasResponse.value &&
+				!isResponseRequested.value &&
 				(passesMinimumReviewsCheck || areAllReviewAssignmentsConfirmed)
 			);
 		});
@@ -150,54 +162,84 @@ export const useReviewRoundAuthorResponseRequestStore = defineComponentStore(
 			authorReviewResponseRequestConfig.getColumns({reviewRound}),
 		);
 		const topItems = computed(() =>
-			authorReviewResponseRequestConfig.getTopItems(),
+			authorReviewResponseRequestConfig.getTopItems({
+				submission: submission.value,
+				stageId: stageId.value,
+			}),
 		);
 
-		function getAuthorItemActions({author, reviewRound}) {
-			return authorReviewResponseRequestConfig.getAuthorItemActions({
+		function getAuthorItemPrimaryActions({author, reviewRound}) {
+			return authorReviewResponseRequestConfig.getAuthorItemPrimaryActions({
 				author,
 				reviewRound,
 			});
 		}
 
+		function getAuthorItemActions({author, reviewRound}) {
+			return authorReviewResponseRequestConfig.getAuthorItemActions({
+				author,
+				reviewRound,
+				submission: submission.value,
+				stageId: stageId.value,
+			});
+		}
+
 		/**
-		 * Open the modal to submit or edit a review response.
+		 * Open the read-only view of an existing author review response.
 		 */
-		async function openReviewResponseFormModal() {
+		function responseView() {
 			const {openSideModal} = useModal();
 			openSideModal(
-				AuthorResponseFormModal,
+				AuthorResponseViewModal,
 				{
 					submission: submission.value,
 					stageId: stageId.value,
-					reviewRound: reviewRound,
+					reviewRound: reviewRound.value,
 					authorOptions: publication.value.authors,
-					onSuccessFn: (...args) => onFormSubmitSuccess(...args),
 				},
 				{onClose: triggerDataChange},
 			);
 		}
 
 		/**
-		 * Handle successful submission of the review response form.
+		 * Revert a completed author response, so it can be marked as complete again.
 		 */
-		function onFormSubmitSuccess() {
-			const {closeSideModal} = useModal();
-			closeSideModal(AuthorResponseFormModal);
-		}
+		function responseRevert() {
+			const {openDialog, openDialogNetworkError} = useModal();
 
-		/**
-		 * Open the form modal to edit an existing author review response.
-		 */
-		function responseEdit() {
-			openReviewResponseFormModal();
-		}
+			openDialog({
+				title: t('submission.reviewRound.authorResponse.revertDecision.title'),
+				message: t(
+					'submission.reviewRound.authorResponse.revertDecision.message',
+				),
+				modalStyle: 'negative',
+				actions: [
+					{
+						label: t('editor.review.revertDecision'),
+						isWarnable: true,
+						callback: async (close) => {
+							const {setCompleted} = useAuthorResponse({
+								submission: submission.value,
+								reviewRound: reviewRound.value,
+								authorResponse: reviewRound.value.authorResponse,
+							});
+							const isReverted = await setCompleted(false);
+							close();
 
-		/**
-		 * Open the form modal to view an existing author review response.
-		 */
-		function responseView() {
-			openReviewResponseFormModal();
+							if (isReverted) {
+								triggerDataChange();
+							} else {
+								openDialogNetworkError();
+							}
+						},
+					},
+					{
+						label: t('common.cancel'),
+						isSecondary: true,
+						callback: (close) => close(),
+					},
+				],
+			});
 		}
 
 		/**
@@ -245,12 +287,15 @@ export const useReviewRoundAuthorResponseRequestStore = defineComponentStore(
 		return {
 			columns,
 			topItems,
+			getAuthorItemPrimaryActions,
 			getAuthorItemActions,
-			responseEdit,
 			responseView,
 			responseDelete,
+			responseRevert,
 			authors,
+			hasNoActiveAuthors,
 			reviewHasResponse,
+			isResponseRequested,
 			canRequestReviewRoundAuthorResponse,
 			navigateToRequestAuthorReviewResponsePage,
 			extender,

@@ -4,25 +4,33 @@ import {useForm} from '@/composables/useForm';
 import {useLocalize} from '@/composables/useLocalize';
 import {useApp} from '@/composables/useApp';
 import {useCurrentUser} from '@/composables/useCurrentUser';
-export function useAuthorResponseForm({
-	submission,
-	stageId,
-	reviewRound,
-	authorOptions,
-}) {
+import {useFetch} from '@/composables/useFetch';
+import {useModal} from '@/composables/useModal';
+import {useFormChanged} from '@/composables/useFormChanged';
+import {canManageAuthorResponse} from './useAuthorResponse';
+
+import AuthorResponseInfo from './AuthorResponseInfo.vue';
+
+export function useAuthorResponseForm(
+	{submission, stageId, reviewRound, authorOptions},
+	{inDisplayMode = false} = {},
+) {
 	const {t} = useLocalize();
+	const {openDialog} = useModal();
 
 	const {
 		form,
 		initEmptyForm,
 		addFieldRichTextArea,
 		addFieldOptions,
+		addFieldComponent,
+		getField,
 		addPage,
 		addGroup,
 		set,
 		setValues,
 		setCanSubmit,
-	} = useForm({});
+	} = useForm({}, {customSubmit: handleFormSubmission});
 
 	const {getSupportedFormLocales} = useApp();
 	const supportedFormLocales = Object.keys(getSupportedFormLocales());
@@ -47,13 +55,7 @@ export function useAuthorResponseForm({
 		]),
 	);
 
-	const isEditor = computed(() =>
-		hasCurrentUserAtLeastOneAssignedRoleInStage(submission, stageId, [
-			pkp.const.ROLE_ID_SUB_EDITOR,
-			pkp.const.ROLE_ID_MANAGER,
-			pkp.const.ROLE_ID_SITE_ADMIN,
-		]),
-	);
+	const isEditor = computed(() => canManageAuthorResponse(submission, stageId));
 
 	const canUserSubmitForm = computed(() => {
 		const hasFormData = hasFormResponseValue.value && hasFormAuthorsValue.value;
@@ -77,20 +79,47 @@ export function useAuthorResponseForm({
 			: `reviews/${submission.id}/${reviewRound.id}/authorResponse`,
 	);
 
-	initEmptyForm('ReviewRoundAuthorResponse', {
-		showErrorFooter: false,
-		method: reviewRound.authorResponse ? 'PUT' : 'POST',
-		action: apiUrl,
-	});
-
-	addPage('default', {
-		submitButton: {
-			label: isEditor.value
-				? t('common.save')
-				: t('submission.reviewRound.authorReviewResponse.submit'),
+	initEmptyForm(
+		inDisplayMode
+			? 'ReviewRoundAuthorResponseDisplay'
+			: 'ReviewRoundAuthorResponse',
+		{
+			showErrorFooter: false,
+			method: reviewRound.authorResponse ? 'PUT' : 'POST',
+			action: apiUrl,
 		},
-		cancelButton: {label: t('common.cancel')},
-	});
+	);
+
+	addPage(
+		'default',
+		inDisplayMode
+			? {}
+			: {
+					submitButton: {
+						label: isEditor.value
+							? t('common.saveChanges')
+							: t('submission.reviewRound.authorReviewResponse.submit'),
+					},
+					cancelButton: {label: t('common.cancel')},
+				},
+	);
+
+	function addInfoComponent(authorResponse, {override = false} = {}) {
+		addFieldComponent(
+			'responseInfo',
+			{
+				component: AuthorResponseInfo,
+				componentProps: {authorResponse, inDisplayMode},
+				groupId: 'responseInfo',
+			},
+			{override},
+		);
+	}
+
+	if (reviewRound.authorResponse && isEditor.value) {
+		addGroup('responseInfo');
+		addInfoComponent(reviewRound.authorResponse);
+	}
 
 	addGroup('default');
 
@@ -100,7 +129,7 @@ export function useAuthorResponseForm({
 		groupId: 'default',
 		size: 'large',
 		value: defaultMultilingualValues,
-		isRequired: true,
+		isRequired: !inDisplayMode,
 		isMultilingual: true,
 		label: t('submission.reviewRound.authorResponse'),
 		onChange: (name, attr, val) => {
@@ -109,27 +138,108 @@ export function useAuthorResponseForm({
 	});
 
 	addFieldOptions('associatedAuthorIds', 'checkbox', {
-		options: authorOptions.map((a) => ({value: a.id, label: a.fullName})),
+		// Display mode only lists the associated authors, so it does not wait on the publication's authors
+		options: toAuthorOptions(
+			inDisplayMode
+				? reviewRound.authorResponse?.associatedAuthors
+				: authorOptions,
+		),
 		value: [],
 		label: t('submission.authors'),
 		description: t('submission.reviewRound.associatedAuthors.description'),
-		isRequired: true,
+		isRequired: !inDisplayMode,
 		onChange: (name, attr, val) => {
 			hasFormAuthorsValue.value = !!val.length;
 		},
 	});
 
-	if (reviewRound.authorResponse) {
+	function toAuthorOptions(authors) {
+		return (authors || []).map((a) => ({value: a.id, label: a.fullName}));
+	}
+
+	function setAuthorResponseValues(authorResponse) {
+		if (isEditor.value) {
+			addInfoComponent(authorResponse, {override: true});
+		}
+		if (inDisplayMode) {
+			getField('associatedAuthorIds').options = toAuthorOptions(
+				authorResponse.associatedAuthors,
+			);
+		}
+		// Copied, as the form writes into its value and the response object is shared with the view modal
 		setValues({
-			authorResponse: reviewRound.authorResponse.response,
-			associatedAuthorIds:
-				reviewRound.authorResponse.associatedAuthors.map((a) => a.id),
+			authorResponse: {...authorResponse.response},
+			associatedAuthorIds: authorResponse.associatedAuthors.map((a) => a.id),
 		});
+	}
+
+	if (reviewRound.authorResponse) {
+		setAuthorResponseValues(reviewRound.authorResponse);
+	}
+
+	const {setInitialState} = useFormChanged(form, [], {
+		warnOnClose: !inDisplayMode,
+	});
+
+	function confirmSaveToPublicResponse() {
+		return new Promise((resolve) => {
+			openDialog({
+				title: t('submission.reviewRound.authorResponse.saveChanges.title'),
+				message: t('submission.reviewRound.authorResponse.saveChanges.message'),
+				modalStyle: 'primary',
+				actions: [
+					{
+						label: t('common.saveChanges'),
+						isPrimary: true,
+						callback: (close) => {
+							resolve(true);
+							close();
+						},
+					},
+					{
+						label: t('common.cancel'),
+						isWarnable: true,
+						callback: (close) => {
+							resolve(false);
+							close();
+						},
+					},
+				],
+				close: () => resolve(false),
+			});
+		});
+	}
+
+	async function handleFormSubmission(formData) {
+		// Only a public response marked as complete is on the article page, where saving changes it straight away; cancelling keeps the form open unsaved
+		if (
+			reviewRound.authorResponse?.isPublic &&
+			reviewRound.authorResponse.dateConfirmed &&
+			!(await confirmSaveToPublicResponse())
+		) {
+			return {};
+		}
+
+		const {fetch, data, validationError} = useFetch(apiUrl, {
+			method: reviewRound.authorResponse ? 'PUT' : 'POST',
+			body: formData,
+			expectValidationError: true,
+		});
+		await fetch();
+
+		if (!validationError.value && data.value) {
+			setInitialState();
+		}
+
+		return {data: data.value, validationError: validationError.value};
 	}
 
 	setCanSubmit(canUserSubmitForm);
 	return {
 		form,
 		set,
+		setAuthorResponseValues,
+		isAuthor,
+		isEditor,
 	};
 }
