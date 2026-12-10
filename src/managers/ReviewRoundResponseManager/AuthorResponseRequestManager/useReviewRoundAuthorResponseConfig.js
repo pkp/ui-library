@@ -1,8 +1,9 @@
 import {useLocalize} from '@/composables/useLocalize';
+import {canManageAuthorResponse} from '@/managers/ReviewRoundResponseManager/useAuthorResponse';
 const Actions = {
 	RESPONSE_VIEW: 'responseView',
 	RESPONSE_DELETE: 'responseDelete',
-	RESPONSE_EDIT: 'responseEdit',
+	RESPONSE_REVERT: 'responseRevert',
 };
 export function useReviewRoundAuthorResponseConfig() {
 	const {t} = useLocalize();
@@ -28,6 +29,12 @@ export function useReviewRoundAuthorResponseConfig() {
 		if (reviewRound.value.authorResponse) {
 			columns.push({
 				header: t('grid.columns.actions'),
+				component: 'AuthorResponseRequestManagerCellPrimaryActions',
+				props: {},
+			});
+
+			columns.push({
+				header: t('common.moreActions'),
 				component: 'AuthorResponseRequestManagerCellMoreActions',
 				props: {},
 				headerSrOnly: true,
@@ -38,6 +45,24 @@ export function useReviewRoundAuthorResponseConfig() {
 	}
 
 	/**
+	 * Get the action shown directly on the row for the assigned author that submitted the review response.
+	 */
+	function getAuthorItemPrimaryActions({author: authorUser, reviewRound}) {
+		const response = reviewRound.authorResponse;
+
+		if (!response || response.submittedByUser.id !== authorUser.id) {
+			return [];
+		}
+
+		return [
+			{
+				label: t('editor.submission.reviewRound.authorResponse.viewResponse'),
+				name: Actions.RESPONSE_VIEW,
+			},
+		];
+	}
+
+	/**
 	 * Get the actions available on the row for the assigned author that submitted the review response.
 	 *
 	 * A publication can have multiple assigned authors, but only a single review response can be submitted.
@@ -45,7 +70,12 @@ export function useReviewRoundAuthorResponseConfig() {
 	 * Therefore, for each assigned author listed only include actions for the one who submitted the response. The authors
 	 * who the response was submitted on behalf of can be seen when the `view` action is clicked.
 	 */
-	function getAuthorItemActions({author: authorUser, reviewRound}) {
+	function getAuthorItemActions({
+		author: authorUser,
+		reviewRound,
+		submission,
+		stageId,
+	}) {
 		const actions = [];
 
 		const response = reviewRound.authorResponse;
@@ -57,21 +87,32 @@ export function useReviewRoundAuthorResponseConfig() {
 
 		const submittingUser = response.submittedByUser;
 
-		actions.push(
-			{
-				label: t('common.view'),
-				icon: 'View',
-				name: Actions.RESPONSE_VIEW,
+		actions.push({
+			label: t('common.view'),
+			icon: 'View',
+			name: Actions.RESPONSE_VIEW,
+			disabled: submittingUser.id !== authorUser.id,
+		});
+
+		if (!canManageAuthorResponse(submission, stageId)) {
+			return actions;
+		}
+
+		actions.push({
+			label: t('common.delete'),
+			icon: 'Cancel',
+			name: Actions.RESPONSE_DELETE,
+			isWarnable: true,
+			disabled: submittingUser.id !== authorUser.id,
+		});
+
+		if (response.dateConfirmed) {
+			actions.push({
+				label: t('editor.review.revertDecision'),
+				name: Actions.RESPONSE_REVERT,
 				disabled: submittingUser.id !== authorUser.id,
-			},
-			{
-				label: t('common.delete'),
-				icon: 'Cancel',
-				name: Actions.RESPONSE_DELETE,
-				isWarnable: true,
-				disabled: submittingUser.id !== authorUser.id,
-			},
-		);
+			});
+		}
 
 		return actions;
 	}
@@ -79,7 +120,11 @@ export function useReviewRoundAuthorResponseConfig() {
 	/**
 	 * Get the actions avaialble at the top of the table.
 	 */
-	function getTopItems() {
+	function getTopItems({submission, stageId}) {
+		if (!canManageAuthorResponse(submission, stageId)) {
+			return [];
+		}
+
 		return [
 			{
 				component: 'AuthorResponseRequestManagerActionButton',
@@ -93,6 +138,7 @@ export function useReviewRoundAuthorResponseConfig() {
 	return {
 		getColumns,
 		getTopItems,
+		getAuthorItemPrimaryActions,
 		getAuthorItemActions,
 	};
 }

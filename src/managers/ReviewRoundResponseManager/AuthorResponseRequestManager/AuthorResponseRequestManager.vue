@@ -29,7 +29,13 @@
 				</span>
 			</TableColumn>
 		</TableHeader>
-		<TableBody>
+		<TableBody
+			:empty-text="
+				store.hasNoActiveAuthors
+					? t('editor.submission.reviewRound.authorResponse.noActiveAuthors')
+					: ''
+			"
+		>
 			<TableRow v-for="author in store.authors" :key="author.id">
 				<component
 					:is="Components[column.component] || column.component"
@@ -55,12 +61,14 @@ import AuthorResponseRequestManagerCellAuthor from './AuthorResponseRequestManag
 import AuthorResponseRequestManagerCellStatus from './AuthorResponseRequestManagerCellStatus.vue';
 import AuthorResponseRequestManagerActionButton from './AuthorResponseRequestManagerActionButton.vue';
 import AuthorResponseRequestManagerCellMoreActions from './AuthorResponseRequestManagerCellMoreActions.vue';
+import AuthorResponseRequestManagerCellPrimaryActions from './AuthorResponseRequestManagerCellPrimaryActions.vue';
 
 const Components = {
 	AuthorResponseRequestManagerCellAuthor,
 	AuthorResponseRequestManagerCellStatus,
 	AuthorResponseRequestManagerActionButton,
 	AuthorResponseRequestManagerCellMoreActions,
+	AuthorResponseRequestManagerCellPrimaryActions,
 };
 
 const props = defineProps({
