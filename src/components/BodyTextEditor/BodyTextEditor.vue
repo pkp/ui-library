@@ -22,6 +22,7 @@
 				aria-labelledby="sciflow-editor-heading"
 			>
 				<div class="sciflow-body-text__editor-area">
+					<slot name="content-language" />
 					<div class="sciflow-body-text__editor-toolbar">
 						<sciflow-formatbar
 							class="sciflow-body-text__formatbar"
@@ -32,6 +33,7 @@
 						<sciflow-editor
 							id="sciflow-editor"
 							ref="editorRef"
+							:lang="props.locale.replaceAll('_', '-')"
 						></sciflow-editor>
 					</div>
 				</div>
@@ -48,7 +50,7 @@
 						{{ t('publication.bodyText.documentPanel') }}
 					</h2>
 					<div class="sciflow-body-text__save-row">
-						<PkpButton is-primary @click="saveDocument">
+						<PkpButton is-primary :is-disabled="isSaving" @click="saveDocument">
 							{{ saveButtonLabel }}
 						</PkpButton>
 						<Badge
@@ -105,7 +107,9 @@
 								class="sciflow-body-text__style-select"
 								:model-value="citationStyleId"
 								:options="citationStyleOptions"
-								:disabled="isLoadingCitationStyle"
+								:disabled="
+									isLoadingCitationStyle || !availableCitationStyles.length
+								"
 								@update:model-value="changeCitationStyle"
 							/>
 							<p
@@ -171,6 +175,7 @@
  * --------------------------------- */
 import {ref, computed, watch, onMounted, nextTick} from 'vue';
 import * as sciFlowEditor from '@sciflow/editor-start/bundle';
+import {manuscript} from '@sciflow/pandoc-ast';
 import PkpButton from '@/components/Button/Button.vue';
 import Icon from '@/components/Icon/Icon.vue';
 import Badge from '@/components/Badge/Badge.vue';
@@ -191,7 +196,7 @@ import {
 	createCitationStyleFeature,
 	getSelectedCitation,
 } from './useCitationStyle.js';
-import {DEFAULT_STYLE, CITATION_STYLES} from './citationStyles.js';
+import {CITATION_STYLES, isCitationStyle} from './citationStyles.js';
 import {loadCiteProc} from './citationStyleLoader.js';
 
 const {
@@ -248,7 +253,7 @@ const props = defineProps({
 	importFile: {type: Object, default: null},
 });
 
-const emit = defineEmits(['import-finished']);
+const emit = defineEmits(['import-finished', 'locales-loaded']);
 
 const {t} = useLocalize();
 const {loadMathJax, transformCitationsForEditor, serializeDocument} =
@@ -285,10 +290,21 @@ const {
 	references,
 	locale: props.locale,
 });
-const citationStyleOptions = CITATION_STYLES.map((style) => ({
-	value: style.id,
-	label: style.label,
-}));
+const availableCitationStyles = computed(() => {
+	const ids = (bodyTextFile.value ?? bodyTextData.value)?.citationStyleIds;
+	return (ids ?? []).filter(isCitationStyle);
+});
+const citationStyleOptions = computed(() =>
+	CITATION_STYLES.filter(
+		({id}) =>
+			availableCitationStyles.value.includes(id) ||
+			id === citationStyleId.value,
+	).map((style) => ({
+		value: style.id,
+		label: style.label,
+		disabled: !availableCitationStyles.value.includes(style.id),
+	})),
+);
 // Fetch the citation processor while the editor's own data is loading. A
 // failure shows when the document's style is put in place.
 loadCiteProc().catch(() => {});
@@ -302,6 +318,8 @@ const canInsertCitation = ref(false);
 const currentDocument = ref(null);
 const savedDocumentSerialized = ref('');
 const isDirty = ref(false);
+const isSaving = ref(false);
+const savedCitationStyle = ref(null);
 const isSaved = ref(false);
 const saveButtonLabel = computed(() =>
 	isSaved.value ? t('form.saved') : t('common.save'),
@@ -340,7 +358,9 @@ const isFullscreen = ref(false);
 const {apiUrl: bodyTextApiUrl} = useUrl(
 	`submissions/${props.submissionId}/publications/${props.publicationId}/bodyText`,
 );
-const {data: bodyTextData, fetch: fetchBodyText} = useFetch(bodyTextApiUrl);
+const {data: bodyTextData, fetch: fetchBodyText} = useFetch(bodyTextApiUrl, {
+	query: {contentLocale: props.locale},
+});
 // Start fetching right away; the document is loaded into the editor in
 // onMounted once the editor itself is ready.
 const bodyTextRequest = fetchBodyText();
@@ -433,11 +453,20 @@ onMounted(async () => {
 		: null;
 	// The document's style is put in place first, so that its citations are
 	// checked once, in that style.
-	await restoreCitationStyle(stored?.citationStyle ?? DEFAULT_STYLE);
+	savedCitationStyle.value = stored?.citationStyle ?? null;
+	await restoreCitationStyle(
+		isCitationStyle(savedCitationStyle.value)
+			? savedCitationStyle.value
+			: availableCitationStyles.value[0],
+	);
+	if (!editorRef.value) return;
 	if (stored?.doc) {
 		loadDocument(bodyTextData.value, stored.doc);
 	}
 	await runImport();
+	if (editorRef.value && bodyTextData.value?.contentLocales) {
+		emit('locales-loaded', bodyTextData.value.contentLocales);
+	}
 });
 
 /** --------------------------------
@@ -484,6 +513,12 @@ function handleAccordionToggle(sectionKey, event) {
  * saved/dirty state to it. Called once, after the editor is ready.
  */
 function loadDocument(record, documentContent) {
+	// Opening an empty translation shouldn't prompt the user to save it.
+	const isBlank =
+		documentContent.type === 'doc' && !documentContent.content?.length;
+	const initialDoc = isBlank
+		? manuscript.nodeFromJSON(documentContent).toJSON()
+		: documentContent;
 	const dependentFiles = (record.dependentFiles || []).map((f) => ({
 		id: f.id,
 		url: f.url,
@@ -499,12 +534,12 @@ function loadDocument(record, documentContent) {
 		console.warn('[sciflow] Missing resources:', missing);
 	}
 	editorRef.value.doc = {
-		doc: documentContent,
+		doc: initialDoc,
 		files: dependentFiles,
 		references: references.value,
 	};
-	currentDocument.value = documentContent;
-	savedDocumentSerialized.value = serializeBodyText(documentContent);
+	currentDocument.value = initialDoc;
+	savedDocumentSerialized.value = serializeBodyText(initialDoc);
 	isDirty.value = false;
 	bodyTextFile.value = record;
 	queueMicrotask(() => syncReferenceListHighlight());
@@ -649,23 +684,37 @@ function citeReference(referenceId) {
 /** Save button handler. Kept argument-free so the click event is not
  *  mistaken for a document. */
 async function saveDocument() {
-	await persistDocument(currentDocument.value);
+	return persistDocument(currentDocument.value);
 }
 
 async function persistDocument(doc) {
-	if (!doc) return false;
+	if (!doc || isSaving.value) return false;
 	const serialized = serializeBodyText(doc);
+	const style = citationStyleId.value;
 	const formData = new FormData();
-	formData.append('bodyText', serialized);
+	formData.append(
+		'bodyText',
+		serializeDocument({
+			doc,
+			citationStyle: style !== savedCitationStyle.value ? style : undefined,
+		}),
+	);
 	const {data, fetch} = useFetch(bodyTextApiUrl, {
 		method: 'PUT',
+		query: {contentLocale: props.locale},
 		body: formData,
 	});
-	await fetch();
+	isSaving.value = true;
+	try {
+		await fetch();
+	} finally {
+		isSaving.value = false;
+	}
 	if (!data.value) return false;
 
 	bodyTextFile.value = data.value;
 	savedDocumentSerialized.value = serialized;
+	savedCitationStyle.value = style;
 	updateDirtyState();
 	isSaved.value = true;
 	setTimeout(() => (isSaved.value = false), 1500);
@@ -769,7 +818,7 @@ async function getHTML() {
 	return editorDocumentToHTML(doc);
 }
 
-defineExpose({isDirty, getHTML, exitFullscreen});
+defineExpose({isDirty, isSaving, getHTML, exitFullscreen, saveDocument});
 </script>
 
 <style scoped>

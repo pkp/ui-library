@@ -22,13 +22,6 @@ export const CITATION_STYLES = [
 	{id: 'associacao-brasileira-de-normas-tecnicas', label: 'ABNT'},
 ];
 
-/**
- * The style of a document that has none chosen: numbered citations, `[1]`,
- * in order of first citation. It also formats references that have no
- * structured data, which the author-date styles cannot.
- */
-export const DEFAULT_STYLE = 'ieee';
-
 export function isCitationStyle(styleId) {
 	return CITATION_STYLES.some((style) => style.id === styleId);
 }
