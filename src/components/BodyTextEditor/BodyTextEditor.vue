@@ -563,8 +563,9 @@ watch(references, async (refs) => {
  * Stored body text
  * --------------------------------- */
 /**
- * The body text is stored as `{doc, citationStyle}`: the editor's document
- * and what is kept along with it.
+ * The body text is stored as `{doc, citationStyle, citationOrder}`: the editor's
+ * document, its citation style, and the cited reference IDs in bibliography order.
+ * `citationOrder` is omitted when the order is unavailable.
  */
 function parseStoredBodyText(record) {
 	return typeof record.bodyTextContent === 'string'
@@ -572,8 +573,12 @@ function parseStoredBodyText(record) {
 		: record.bodyTextContent;
 }
 
-function serializeBodyText(doc) {
-	return serializeDocument({doc, citationStyle: citationStyleId.value});
+function serializeBodyText(doc, citationOrder) {
+	return serializeDocument({
+		doc,
+		citationStyle: citationStyleId.value,
+		citationOrder,
+	});
 }
 
 function updateDirtyState() {
@@ -687,6 +692,16 @@ async function saveDocument() {
 async function persistDocument(doc) {
 	if (!doc || isSaving.value) return false;
 	const serialized = serializeBodyText(doc);
+	let citationOrder;
+	if (
+		getCitationFormatter() &&
+		!isLoadingCitationStyle.value &&
+		!hasCitationStyleError.value
+	) {
+		citationOrder = bibliography.value.map(({id}) => id);
+	}
+	const formData = new FormData();
+	formData.append('bodyText', serializeBodyText(doc, citationOrder));
 	const style = citationStyleId.value;
 	const {data, fetch} = useFetch(bodyTextApiUrl, {
 		method: 'PUT',
