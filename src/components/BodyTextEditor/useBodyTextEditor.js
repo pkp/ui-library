@@ -1,5 +1,6 @@
 import {useUrl} from '@/composables/useUrl';
 import {DOMSerializer} from 'prosemirror-model';
+import DOMPurify from 'dompurify';
 
 /**
  * Editor-side helpers for the body-text editor: MathJax bootstrap, OJS
@@ -11,7 +12,7 @@ export function useBodyTextEditor() {
 }
 
 /** Serialize the live document using its configured schema, not the editor UI DOM. */
-export async function editorDocumentToHTML(doc) {
+export async function editorDocumentToHTML(doc, bibliography) {
 	if (!doc) return '';
 	const container = document.createElement('div');
 	container.appendChild(
@@ -52,6 +53,25 @@ export async function editorDocumentToHTML(doc) {
 			wrapper.appendChild(svg);
 			equation.replaceWith(wrapper);
 		}
+	}
+	if (bibliography?.entries.length) {
+		const section = document.createElement('section');
+		const heading = document.createElement('h1');
+		heading.textContent = bibliography.heading;
+		section.append(heading);
+		const rawById = new Map(
+			bibliography.references.map(({id, rawReference}) => [id, rawReference]),
+		);
+		for (const {id, html, label} of bibliography.entries) {
+			const entry = document.createElement('div');
+			if (html) {
+				entry.append(DOMPurify.sanitize(html, {RETURN_DOM_FRAGMENT: true}));
+			} else {
+				entry.textContent = [label, rawById.get(id)].filter(Boolean).join(' ');
+			}
+			section.append(entry);
+		}
+		container.append(section);
 	}
 	return container.innerHTML;
 }
