@@ -21,7 +21,7 @@
 							name: 'exportHTML',
 							label: t('publication.bodyText.exportToHTML'),
 							disabled: !canConvert || isExporting,
-							actionFn: exportHTML,
+							actionFn: () => exportHTML(),
 						},
 						{
 							name: 'previewPDF',
