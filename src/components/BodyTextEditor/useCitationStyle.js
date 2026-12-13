@@ -304,7 +304,7 @@ function describeCitation(doc, node, position) {
  * The citations of a document in document order, each as the reference ids
  * it cites. Custom citations are included: they cite their references too.
  */
-function getCitationList(doc) {
+export function getCitationList(doc) {
 	const list = [];
 	doc.descendants((node) => {
 		if (node.type.name !== 'citation') return true;

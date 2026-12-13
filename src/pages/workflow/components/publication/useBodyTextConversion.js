@@ -42,7 +42,7 @@ export function useBodyTextConversion({
 		isExporting.value = true;
 		try {
 			previewLocale.value = getLocale();
-			previewHTML.value = await getHTML();
+			previewHTML.value = await getHTML({includeBibliography: true});
 			isPreviewing.value = true;
 		} catch (error) {
 			showExportError(error);
@@ -79,12 +79,11 @@ export function useBodyTextConversion({
 		return saveGalley(pdf, previewLocale.value, '/pdf');
 	}
 
-	async function exportHTML() {
+	async function exportHTML({includeBibliography = false} = {}) {
 		if (isExporting.value) return;
 		isExporting.value = true;
 		exportStatus.value = '';
 		try {
-			const locale = getLocale();
 			const html = preparePDFHTML(await getHTML(), document.baseURI);
 			await saveGalley(
 				new Blob(

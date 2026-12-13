@@ -193,6 +193,7 @@ import {useDocumentImport} from './useDocumentImport.js';
 import BodyTextSelectedCitation from './BodyTextSelectedCitation.vue';
 import {
 	useCitationStyle,
+	getCitationList,
 	createCitationStyleFeature,
 	getSelectedCitation,
 } from './useCitationStyle.js';
@@ -822,11 +823,25 @@ function applyImportedDocument(doc, uploadedFiles) {
 }
 
 /** Serialize the live document, including edits that have not been saved. */
-async function getHTML() {
+async function getHTML({includeBibliography = false} = {}) {
 	const editor = editorRef.value;
 	const doc = editor?.document ?? editor?.editorView?.state?.doc;
 	if (!doc) throw new Error(t('common.error'));
-	return editorDocumentToHTML(doc);
+	if (!includeBibliography) return editorDocumentToHTML(doc);
+	const citations = getCitationList(doc);
+	if (!citations.length) return editorDocumentToHTML(doc);
+	if (isLoadingCitationStyle.value) {
+		throw new Error(t('publication.bodyText.citationStyle.loading'));
+	}
+	const formatter = getCitationFormatter();
+	if (hasCitationStyleError.value || !formatter) {
+		throw new Error(t('publication.bodyText.citationStyle.error'));
+	}
+	return editorDocumentToHTML(doc, {
+		heading: t('submission.citations'),
+		entries: formatter.bibliography(citations),
+		references: references.value,
+	});
 }
 
 defineExpose({isDirty, isSaving, getHTML, exitFullscreen, saveDocument});

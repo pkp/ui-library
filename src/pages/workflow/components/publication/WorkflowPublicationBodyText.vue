@@ -133,7 +133,7 @@ const {
 } = useBodyTextConversion({
 	submissionId: props.submission.id,
 	publicationId: props.publication.id,
-	getHTML: () => editorRef.value.getHTML(),
+	getHTML: (options) => editorRef.value.getHTML(options),
 	getLocale: () => activeLocale.value,
 	onGalleySaved: () => workflowStore.triggerDataChange(),
 });
