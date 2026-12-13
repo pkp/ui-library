@@ -253,7 +253,7 @@ const props = defineProps({
 	importFile: {type: Object, default: null},
 });
 
-const emit = defineEmits(['import-finished', 'locales-loaded']);
+const emit = defineEmits(['import-finished', 'citation-order-saved', 'locales-loaded']);
 
 const {t} = useLocalize();
 const {
@@ -726,6 +726,9 @@ async function persistDocument(doc) {
 	updateDirtyState();
 	isSaved.value = true;
 	setTimeout(() => (isSaved.value = false), 1500);
+	if (citationOrder !== undefined) {
+		emit('citation-order-saved');
+	}
 	return true;
 }
 

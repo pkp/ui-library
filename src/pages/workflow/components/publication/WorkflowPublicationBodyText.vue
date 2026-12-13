@@ -10,6 +10,7 @@
 			:import-file="importFile"
 			@locales-loaded="contentLocales = $event"
 			@import-finished="clearImportParams"
+			@citation-order-saved="workflowStore.triggerDataChange()"
 		>
 			<template #content-language>
 				<BodyTextLocaleSwitcher
