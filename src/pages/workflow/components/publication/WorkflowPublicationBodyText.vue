@@ -8,6 +8,7 @@
 			:locale="props.publication.locale"
 			:import-file="importFile"
 			@import-finished="clearImportParams"
+			@citation-order-saved="workflowStore.triggerDataChange()"
 		>
 			<template #document-actions="{canConvert}">
 				<DropdownActions

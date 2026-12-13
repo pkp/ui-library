@@ -248,7 +248,7 @@ const props = defineProps({
 	importFile: {type: Object, default: null},
 });
 
-const emit = defineEmits(['import-finished']);
+const emit = defineEmits(['import-finished', 'citation-order-saved']);
 
 const {t} = useLocalize();
 const {loadMathJax, transformCitationsForEditor, serializeDocument} =
@@ -682,6 +682,9 @@ async function persistDocument(doc) {
 	updateDirtyState();
 	isSaved.value = true;
 	setTimeout(() => (isSaved.value = false), 1500);
+	if (citationOrder !== undefined) {
+		emit('citation-order-saved');
+	}
 	return true;
 }
 
