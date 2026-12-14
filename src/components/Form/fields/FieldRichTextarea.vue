@@ -121,7 +121,8 @@ document.addEventListener('pointerdown', () => (isUsingKeyboard = false), true);
  * moves into the toolbar, the arrow keys (and Home/End) move between all
  * buttons, and Tab or Shift+Tab move out again. Shift+Tab from the content
  * returns to the last used button. Enter and Space activate a button while
- * focus stays in the toolbar. TinyMCE's Alt+F10 and Escape still work.
+ * focus stays in the toolbar. Escape returns to the content, and TinyMCE's
+ * Alt+F10 still works.
  *
  * @see https://www.w3.org/WAI/ARIA/apg/patterns/toolbar/
  * @param {Object} editor TinyMCE editor instance
@@ -187,6 +188,14 @@ function applyToolbarKeyboardPattern(editor) {
 			}
 			if (event.key === 'Tab') {
 				// Let the browser move focus out of the toolbar
+				event.stopImmediatePropagation();
+				return;
+			}
+			if (event.key === 'Escape') {
+				// TinyMCE returns focus to the content, but leaves the key to
+				// others, such as a modal that closes with Escape.
+				editor.focus();
+				event.preventDefault();
 				event.stopImmediatePropagation();
 				return;
 			}
