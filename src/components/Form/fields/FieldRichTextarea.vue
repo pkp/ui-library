@@ -90,7 +90,7 @@
 
 <script>
 // Tinymce must be loaded before Vue
-import tinymce from 'tinymce/tinymce';
+import 'tinymce/tinymce';
 import 'tinymce/icons/default';
 import 'tinymce/themes/silver';
 import 'tinymce/plugins/code';
@@ -107,55 +107,10 @@ import Tooltip from '@/components/Tooltip/Tooltip.vue';
 import MultilingualProgress from '@/components/MultilingualProgress/MultilingualProgress.vue';
 import FieldError from '@/components/Form/FieldError.vue';
 
-let keepFocusInstalled = false;
-
-/**
- * Keep focus on a toolbar button after it was activated with the keyboard
- *
- * TinyMCE moves focus to the content after a button runs its command. Keep
- * focus on the button instead, unless something else, such as a dialog or
- * menu, took the focus. This also covers buttons in popup toolbars, such as
- * the formatting group of the one-line field, which TinyMCE renders outside
- * of the editor container. Buttons execute on keydown for Enter and on
- * keyup for Space. Tab inside a popup toolbar leaves it instead of being
- * trapped. Installed once per page.
- */
-function keepFocusOnToolbarButtons() {
-	if (keepFocusInstalled) {
-		return;
-	}
-	keepFocusInstalled = true;
-	const handler = (event) => {
-		const item = event.target.closest('.tox-tbtn');
-		if (!item) {
-			return;
-		}
-		if (event.key === 'Tab' && item.closest('.tox-tinymce-aux')) {
-			// TinyMCE traps Tab inside a popup toolbar. Close the popup, move
-			// focus back to the button that opened it and let the browser
-			// continue from there.
-			const opener = document.querySelector(
-				'.tox-tbtn[aria-haspopup][aria-expanded="true"]',
-			);
-			if (opener) {
-				opener.click();
-				opener.focus();
-				event.stopImmediatePropagation();
-			}
-			return;
-		}
-		if (event.key !== 'Enter' && event.key !== ' ') {
-			return;
-		}
-		setTimeout(() => {
-			if (tinymce.activeEditor?.hasFocus()) {
-				item.focus();
-			}
-		}, 0);
-	};
-	document.addEventListener('keydown', handler, true);
-	document.addEventListener('keyup', handler, true);
-}
+// Whether the last interaction was with the keyboard and not with a pointer
+let isUsingKeyboard = false;
+document.addEventListener('keydown', () => (isUsingKeyboard = true), true);
+document.addEventListener('pointerdown', () => (isUsingKeyboard = false), true);
 
 /**
  * Make the toolbar a single tab stop, following the WAI-ARIA toolbar pattern
@@ -167,9 +122,6 @@ function keepFocusOnToolbarButtons() {
  * buttons, and Tab or Shift+Tab move out again. Shift+Tab from the content
  * returns to the last used button. Enter and Space activate a button while
  * focus stays in the toolbar. TinyMCE's Alt+F10 and Escape still work.
- *
- * The keydown listener uses the capture phase because TinyMCE handles the
- * keys on the same container element.
  *
  * @see https://www.w3.org/WAI/ARIA/apg/patterns/toolbar/
  * @param {Object} editor TinyMCE editor instance
@@ -189,19 +141,43 @@ function applyToolbarKeyboardPattern(editor) {
 		);
 	};
 
+	// One toolbar that holds groups of buttons. TinyMCE makes every group a
+	// toolbar instead.
 	toolbar.setAttribute('role', 'toolbar');
-	setTabStop(getItems()[0]);
+
+	// TinyMCE can render the groups after the editor is initialized, disable
+	// buttons, and move groups to the popup with more buttons and back when
+	// the width changes. Keep the last used button as the tab stop while it
+	// is in the toolbar, the first button otherwise.
+	let lastUsed = null;
+	const refresh = () => {
+		toolbar
+			.querySelectorAll('.tox-toolbar__group')
+			.forEach((group) => group.setAttribute('role', 'group'));
+		const items = getItems();
+		if (items.length) {
+			setTabStop(items.includes(lastUsed) ? lastUsed : items[0]);
+		}
+	};
+	refresh();
+	new MutationObserver(refresh).observe(toolbar, {
+		childList: true,
+		subtree: true,
+		attributes: true,
+		attributeFilter: ['disabled'],
+	});
 
 	// Remember the last used button as the tab stop
 	toolbar.addEventListener('focusin', (event) => {
 		const item = event.target.closest(itemSelector);
 		if (item) {
+			lastUsed = item;
 			setTabStop(item);
 		}
 	});
 
-	keepFocusOnToolbarButtons();
-
+	// The capture phase is used because TinyMCE handles the keys on the same
+	// container element.
 	container.addEventListener(
 		'keydown',
 		(event) => {
@@ -216,12 +192,14 @@ function applyToolbarKeyboardPattern(editor) {
 			}
 			const items = getItems();
 			const index = items.indexOf(item);
+			// The buttons are in the reverse visual order in a right-to-left toolbar
+			const isRtl = getComputedStyle(toolbar).direction === 'rtl';
 			let target;
 			switch (event.key) {
-				case 'ArrowRight':
+				case isRtl ? 'ArrowLeft' : 'ArrowRight':
 					target = items[(index + 1) % items.length];
 					break;
-				case 'ArrowLeft':
+				case isRtl ? 'ArrowRight' : 'ArrowLeft':
 					target = items[(index - 1 + items.length) % items.length];
 					break;
 				case 'Home':
@@ -239,6 +217,25 @@ function applyToolbarKeyboardPattern(editor) {
 		},
 		true,
 	);
+
+	// TinyMCE moves focus to the content when a command runs, unless the
+	// command is called with `skip_focus`. Keep focus on a button that was
+	// activated with the keyboard. A popup toolbar is rendered outside of the
+	// editor container.
+	const isOnToolbarButton = () =>
+		isUsingKeyboard &&
+		(toolbar.contains(document.activeElement) ||
+			!!document.activeElement?.closest(
+				'.tox-tinymce-aux .tox-toolbar__group',
+			));
+	const execCommand = editor.execCommand.bind(editor);
+	editor.execCommand = (command, ui, value, args) =>
+		execCommand(
+			command,
+			ui,
+			value,
+			isOnToolbarButton() ? {...args, skip_focus: true} : args,
+		);
 }
 
 export default {

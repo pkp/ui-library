@@ -80,7 +80,8 @@ export default {
 						formatgroup: {
 							icon: 'text-color',
 							tooltip: this.i18nFormattingLabel,
-							items: this.formatToolbar,
+							// One group, so that the arrow keys reach every button
+							items: this.formatToolbar.replace(/\s*\|\s*/g, ' ').trim(),
 						},
 					},
 
@@ -123,6 +124,12 @@ export default {
 			};
 		},
 	},
+	mounted() {
+		document.addEventListener('keydown', this.leavePopupToolbar, true);
+	},
+	beforeUnmount() {
+		document.removeEventListener('keydown', this.leavePopupToolbar, true);
+	},
 	methods: {
 		/**
 		 * When TinyMCE emits the blur event
@@ -143,15 +150,46 @@ export default {
 		 * editor fires the `blur` event.
 		 */
 		closeToolbar() {
-			const toolbarButton = this.$el.querySelector(
-				'.tox-tbtn[aria-haspopup][aria-expanded="true"]',
-			);
+			const toolbarButton = this.getOpenToolbarButton();
 			if (toolbarButton) {
 				const focusEl = document.activeElement;
 				toolbarButton.click();
 				if (focusEl) {
 					focusEl.focus();
 				}
+			}
+		},
+
+		/**
+		 * Get the button that opened the popup toolbar, if it is open
+		 *
+		 * @return {Element|null}
+		 */
+		getOpenToolbarButton() {
+			return this.$el.querySelector(
+				'.tox-tbtn[aria-haspopup][aria-expanded="true"]',
+			);
+		},
+
+		/**
+		 * Leave the popup toolbar with Tab or Shift+Tab
+		 *
+		 * TinyMCE keeps focus on the same button when Tab is pressed in the
+		 * popup toolbar. Close the popup instead, move focus back to the button
+		 * that opened it and let the browser continue from there. TinyMCE
+		 * renders the popup outside of this component.
+		 *
+		 * @param {KeyboardEvent} event
+		 */
+		leavePopupToolbar(event) {
+			if (event.key !== 'Tab' || !event.target.closest?.('.tox-tinymce-aux')) {
+				return;
+			}
+			const toolbarButton = this.getOpenToolbarButton();
+			if (toolbarButton) {
+				toolbarButton.click();
+				toolbarButton.focus();
+				event.stopImmediatePropagation();
 			}
 		},
 	},
