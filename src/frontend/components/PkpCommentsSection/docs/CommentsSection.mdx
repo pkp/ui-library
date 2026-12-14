@@ -1,0 +1,69 @@
+import {Primary, Controls, Meta, Stories} from '@storybook/addon-docs/blocks';
+
+import * as CommentsSectionStories from './CommentsSection.stories.js';
+
+<Meta of={CommentsSectionStories} />
+
+# PkpCommentsSection
+
+The comments section used by the Eidos theme. It lists the comments for every version of a submission in one flat list, newest version first, with a divider before the comments on previous versions. Below the list it shows the new comment form, or a login prompt for readers who are not logged in.
+
+For the accordion-based comments used by the default theme, see `PkpComments`.
+
+<Primary />
+<Controls />
+
+## Sub-components
+
+<table>
+	<thead>
+		<tr>
+			<th>Component</th>
+			<th>Description</th>
+		</tr>
+	</thead>
+	<tbody>
+		<tr>
+			<td>
+				<code>PkpComment</code>
+			</td>
+			<td>One comment: author, affiliation, date and the report/delete menu</td>
+		</tr>
+		<tr>
+			<td>
+				<code>PkpCommentsVersionDivider</code>
+			</td>
+			<td>Divider shown before the first comment on a previous version</td>
+		</tr>
+		<tr>
+			<td>
+				<code>PkpCommentsCta</code>
+			</td>
+			<td>Notice with an optional login link (no comments, logged out)</td>
+		</tr>
+		<tr>
+			<td>
+				<code>PkpCommentsShowMore</code>
+			</td>
+			<td>Loads the next page of comments</td>
+		</tr>
+		<tr>
+			<td>
+				<code>PkpCommentAdd</code>
+			</td>
+			<td>New comment form</td>
+		</tr>
+		<tr>
+			<td>
+				<code>PkpCommentReport</code>
+			</td>
+			<td>Dialog for reporting a comment</td>
+		</tr>
+	</tbody>
+</table>
+
+## Customizing
+
+The default slot replaces the whole content and receives `{store}`, the comments store with the loaded comments and the helpers the sub-components use.
+
+<Stories />

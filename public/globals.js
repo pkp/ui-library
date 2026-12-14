@@ -364,6 +364,7 @@ window.pkp = {
 		'common.searchPhrase': 'Search Phrase',
 		'common.searching': 'Searching',
 		'common.selectAll': 'Select All',
+		'common.sending': 'Sending',
 		'common.selectedFile': 'Selected File',
 		'common.selectNone': 'Select None',
 		'common.selectWithName': 'Select {$name}',
@@ -1694,6 +1695,25 @@ window.pkp = {
 			'Comment by {$userName}, {$affiliation}',
 		'userComment.versionWithCount':
 			'Version {$versionLabel} ({$versionCommentsCount})',
+		'userComment.addComment': 'Add a comment',
+		'userComment.addComment.desc':
+			'Scholars, researchers and practitioners are invited to leave questions and comments which respond to the research and analysis presented in this publication. All comments are moderated by our editorial team.',
+		'userComment.addComment.prompt': 'Enter your questions and comments...',
+		'userComment.addComment.submit': 'Submit comment',
+		'userComment.addCommentPrompt':
+			'Do you want to contribute to the scholarly discussion of this publication?',
+		'userComment.commentedOn':
+			'Commented <time>{$dateTime}</time> on <a href="{$versionUrl}">{$versionLabel}</a>.',
+		'userComment.copyLink': 'Copy link to comment',
+		'userComment.noComments': 'There are no comments on this publication yet.',
+		'userComment.noCommentsLatestVersion':
+			'There are no comments on the latest version yet.',
+		'userComment.previousVersion': 'Previous Version',
+		'userComment.previousVersion.desc':
+			'The comments below respond to earlier versions of this article.',
+		'userComment.reportSubmitted':
+			'Thank you for submitting your report. Our moderators will review your concerns.',
+		'userComment.sendReport': 'Send Report',
 		'validator.filled': 'This field is required.',
 		'validator.required': 'This field is required.',
 		'workflow.attachUploadedFiles':
