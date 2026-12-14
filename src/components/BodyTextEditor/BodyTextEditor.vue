@@ -175,7 +175,6 @@
  * --------------------------------- */
 import {ref, computed, watch, onMounted, nextTick} from 'vue';
 import * as sciFlowEditor from '@sciflow/editor-start/bundle';
-import {manuscript} from '@sciflow/pandoc-ast';
 import PkpButton from '@/components/Button/Button.vue';
 import Icon from '@/components/Icon/Icon.vue';
 import Badge from '@/components/Badge/Badge.vue';
@@ -256,8 +255,12 @@ const props = defineProps({
 const emit = defineEmits(['import-finished', 'locales-loaded']);
 
 const {t} = useLocalize();
-const {loadMathJax, transformCitationsForEditor, serializeDocument} =
-	useBodyTextEditor();
+const {
+	loadMathJax,
+	transformCitationsForEditor,
+	serializeDocument,
+	getInitialDocument,
+} = useBodyTextEditor();
 
 /** --------------------------------
  * Reactive State
@@ -452,8 +455,8 @@ onMounted(async () => {
 			: availableCitationStyles.value[0]?.id,
 	);
 	if (!editorRef.value) return;
-	if (stored?.doc) {
-		loadDocument(bodyTextData.value, stored.doc);
+	if (stored?.doc !== undefined) {
+		loadDocument(bodyTextData.value, getInitialDocument(stored.doc));
 	}
 	await runImport();
 	if (editorRef.value && bodyTextData.value?.contentLocales) {
@@ -504,13 +507,7 @@ function handleAccordionToggle(sectionKey, event) {
  * Put the body-text record from the server into the editor and reset the
  * saved/dirty state to it. Called once, after the editor is ready.
  */
-function loadDocument(record, documentContent) {
-	// Opening an empty translation shouldn't prompt the user to save it.
-	const isBlank =
-		documentContent.type === 'doc' && !documentContent.content?.length;
-	const initialDoc = isBlank
-		? manuscript.nodeFromJSON(documentContent).toJSON()
-		: documentContent;
+function loadDocument(record, initialDoc) {
 	const dependentFiles = (record.dependentFiles || []).map((f) => ({
 		id: f.id,
 		url: f.url,
@@ -518,7 +515,7 @@ function loadDocument(record, documentContent) {
 	}));
 
 	const missing = validateDocumentResources(
-		documentContent,
+		initialDoc,
 		dependentFiles,
 		references.value,
 	);
