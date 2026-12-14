@@ -196,7 +196,7 @@ import {
 	createCitationStyleFeature,
 	getSelectedCitation,
 } from './useCitationStyle.js';
-import {CITATION_STYLES, isCitationStyle} from './citationStyles.js';
+import {getCitationStyleOptions, isCitationStyle} from './citationStyles.js';
 import {loadCiteProc} from './citationStyleLoader.js';
 
 const {
@@ -291,19 +291,11 @@ const {
 	locale: props.locale,
 });
 const availableCitationStyles = computed(() => {
-	const ids = (bodyTextFile.value ?? bodyTextData.value)?.citationStyleIds;
-	return (ids ?? []).filter(isCitationStyle);
+	const styles = (bodyTextFile.value ?? bodyTextData.value)?.citationStyles;
+	return (styles ?? []).filter(({id}) => isCitationStyle(id));
 });
 const citationStyleOptions = computed(() =>
-	CITATION_STYLES.filter(
-		({id}) =>
-			availableCitationStyles.value.includes(id) ||
-			id === citationStyleId.value,
-	).map((style) => ({
-		value: style.id,
-		label: style.label,
-		disabled: !availableCitationStyles.value.includes(style.id),
-	})),
+	getCitationStyleOptions(availableCitationStyles.value, citationStyleId.value),
 );
 // Fetch the citation processor while the editor's own data is loading. A
 // failure shows when the document's style is put in place.
@@ -457,7 +449,7 @@ onMounted(async () => {
 	await restoreCitationStyle(
 		isCitationStyle(savedCitationStyle.value)
 			? savedCitationStyle.value
-			: availableCitationStyles.value[0],
+			: availableCitationStyles.value[0]?.id,
 	);
 	if (!editorRef.value) return;
 	if (stored?.doc) {

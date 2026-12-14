@@ -1,6 +1,7 @@
 import {describe, it, expect} from 'vitest';
 import {EditorState, NodeSelection, TextSelection} from 'prosemirror-state';
 import {manuscript as schema} from '@sciflow/pandoc-ast';
+import {getCitationStyleOptions} from './citationStyles.js';
 import {
 	createCitationStyleFeature,
 	decodeReferenceIds,
@@ -8,6 +9,14 @@ import {
 } from './useCitationStyle.js';
 
 const source = (...ids) => encodeURI(JSON.stringify(ids.map((id) => ({id}))));
+
+it('keeps a saved style visible when the journal no longer offers it', () => {
+	const enabled = [{id: 'apa', label: 'Localized APA title'}];
+	expect(getCitationStyleOptions(enabled, 'ieee')).toEqual([
+		{value: 'apa', label: 'Localized APA title'},
+		{value: 'ieee', label: 'ieee', disabled: true},
+	]);
+});
 
 const citation = (ids, text, attrs = {}) =>
 	schema.nodes.citation.create(
