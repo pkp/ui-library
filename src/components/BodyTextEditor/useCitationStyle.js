@@ -37,7 +37,7 @@ import {
  *   application, e.g. `fr_CA`.
  */
 export function useCitationStyle(editorRef, {references, locale}) {
-	/** The id of the style in use, one of `CITATION_STYLES`. */
+	/** The ID of the citation style currently used by the editor. */
 	const styleId = ref(null);
 	/** Set while a style is being loaded. */
 	const isLoadingStyle = ref(false);
