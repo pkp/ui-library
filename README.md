@@ -26,6 +26,8 @@ This library's `package.json` is the single list of npm dependencies for OJS, OM
 
 This library's `package-lock.json` is the source of truth for the installed versions. Each application's `package-lock.json` is generated from it.
 
+A theme or plugin that is itself an npm workspace of an application, such as the Eidos theme in OJS, keeps its own list of dependencies. The packages only it needs are in the application's `package-lock.json` only, and `npm run sync-lock` leaves their versions as they are.
+
 ### Updating dependencies
 
 1. Add, update or remove the dependency in ui-library. From an application's `lib/ui-library` folder, run:
@@ -53,7 +55,7 @@ This library's `package-lock.json` is the source of truth for the installed vers
    2. Regenerate the application's lockfile and install:
 
       ```bash
-      # copy ui-library's package-lock.json and add the workspace entries
+      # take the versions from ui-library's package-lock.json and add the workspace entries
       npm run sync-lock
       npm install
       ```
