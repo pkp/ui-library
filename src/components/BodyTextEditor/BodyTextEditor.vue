@@ -33,7 +33,7 @@
 						<sciflow-editor
 							id="sciflow-editor"
 							ref="editorRef"
-							:lang="props.locale.replaceAll('_', '-')"
+							:lang="toLanguageTag(props.locale)"
 						></sciflow-editor>
 					</div>
 				</div>
@@ -185,6 +185,7 @@ import {useUrl} from '@/composables/useUrl';
 import {useFetch} from '@/composables/useFetch';
 import {useModal} from '@/composables/useModal';
 import {useLocalize} from '@/composables/useLocalize';
+import {toLanguageTag} from '@/utils/i18n.js';
 import {editorDocumentToHTML, useBodyTextEditor} from './useBodyTextEditor.js';
 import {useFullscreenFocusTrap} from './useFullscreenFocusTrap.js';
 import {useDependentFileUpload} from './useDependentFileUpload.js';
