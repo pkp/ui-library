@@ -5,6 +5,7 @@
 	>
 		<div class="pkpFormField__heading">
 			<FormFieldLabel
+				:id="labelId"
 				:control-id="controlId"
 				:label="label"
 				:locale-label="localeLabel"
@@ -12,6 +13,7 @@
 				:required-label="t('common.required')"
 				:multilingual-label="multilingualLabel"
 				class="align-middle"
+				@click="focusEditor"
 			/>
 			<Tooltip
 				v-if="isPrimaryLocale && tooltip"
@@ -409,9 +411,27 @@ export default {
 					editor.fire('focus');
 					editor.fire('blur');
 					applyToolbarKeyboardPattern(editor);
+					this.setEditorLabel();
 				},
 				...this.init,
 			};
+		},
+		/**
+		 * A unique id for the label
+		 *
+		 * The label needs its own id, so that the editor can refer to it.
+		 */
+		labelId() {
+			return this.compileId('label');
+		},
+		/**
+		 * The text of the label, as screen readers announce it
+		 */
+		editorLabel() {
+			const label = this.localeLabel ? this.multilingualLabel : this.label;
+			return this.showRequired
+				? `${label} ${this.t('common.required')}`
+				: label;
 		},
 		/**
 		 * Is this field for language in a RTL language?
@@ -432,6 +452,12 @@ export default {
 			debounce(this.setWordCount, 250)();
 			this.$emit('change', this.name, 'value', newVal, this.localeKey);
 		},
+		describedByIds() {
+			this.setEditorLabel();
+		},
+		editorLabel() {
+			this.setEditorLabel();
+		},
 	},
 	mounted() {
 		debounce(this.setWordCount, 1000)();
@@ -449,6 +475,46 @@ export default {
 		 */
 		focus() {
 			this.isFocused = true;
+		},
+
+		/**
+		 * Move focus to the editor, like a label does for its form control
+		 */
+		focusEditor() {
+			this.$refs.editor?.getEditor()?.focus();
+		},
+
+		/**
+		 * Name the editor with the field's label
+		 *
+		 * The label's `for` attribute refers to the textarea, which TinyMCE
+		 * hides, and TinyMCE names every editing area "Rich Text Area".
+		 *
+		 * The editing area and the toolbar get the label. The editor's
+		 * container gets the field's descriptions, which screen readers read
+		 * when focus enters the editor, and not again when focus moves between
+		 * the toolbar and the editing area. The container has no name, as it
+		 * would be read in addition to the name of the editing area.
+		 */
+		setEditorLabel() {
+			const editor = this.$refs.editor?.getEditor();
+			const container = editor?.getContainer();
+			if (!container) {
+				return;
+			}
+			// The editing area is in the document of an iframe, from where it can
+			// not refer to the label.
+			editor.getBody()?.setAttribute('aria-label', this.editorLabel);
+			// Screen readers otherwise announce the editing area as a frame
+			editor.iframeElement?.setAttribute('role', 'presentation');
+			container
+				.querySelector('.tox-toolbar__primary')
+				?.setAttribute('aria-labelledby', this.labelId);
+			if (this.describedByIds) {
+				container.setAttribute('aria-describedby', this.describedByIds);
+			} else {
+				container.removeAttribute('aria-describedby');
+			}
 		},
 
 		/**
