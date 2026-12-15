@@ -1,4 +1,5 @@
 import DOMPurify from 'dompurify';
+import {toLanguageTag} from '@/utils/i18n.js';
 import {bodyTextMathStyles} from '@/components/BodyTextEditor/useBodyTextEditor.js';
 
 const textColor = '#475569';
@@ -101,7 +102,7 @@ function convertMathSVGToImages(container) {
 }
 
 export function htmlLanguage(locale) {
-	return escapeHTML(locale.replaceAll('_', '-'));
+	return escapeHTML(toLanguageTag(locale));
 }
 
 export function createPDFPreviewDocument(html, {baseUrl, title, locale}) {

@@ -1,3 +1,7 @@
+export function toLanguageTag(locale) {
+	return locale.replaceAll('_', '-');
+}
+
 /**
  * Compile a string translation
  *
