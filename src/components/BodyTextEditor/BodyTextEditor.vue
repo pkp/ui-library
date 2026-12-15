@@ -188,6 +188,7 @@ import {useDocumentImport} from './useDocumentImport.js';
 import BodyTextSelectedCitation from './BodyTextSelectedCitation.vue';
 import {
 	useCitationStyle,
+	getCitationList,
 	createCitationStyleFeature,
 	getSelectedCitation,
 } from './useCitationStyle.js';
@@ -248,7 +249,7 @@ const props = defineProps({
 	importFile: {type: Object, default: null},
 });
 
-const emit = defineEmits(['import-finished']);
+const emit = defineEmits(['import-finished', 'citation-order-saved']);
 
 const {t} = useLocalize();
 const {loadMathJax, transformCitationsForEditor, serializeDocument} =
@@ -531,8 +532,9 @@ watch(references, async (refs) => {
  * Stored body text
  * --------------------------------- */
 /**
- * The body text is stored as `{doc, citationStyle}`: the editor's document
- * and what is kept along with it.
+ * The body text is stored as `{doc, citationStyle, citationOrder}`: the editor's
+ * document, its citation style, and the cited reference IDs in bibliography order.
+ * `citationOrder` is omitted when the order is unavailable.
  */
 function parseStoredBodyText(record) {
 	return typeof record.bodyTextContent === 'string'
@@ -540,8 +542,12 @@ function parseStoredBodyText(record) {
 		: record.bodyTextContent;
 }
 
-function serializeBodyText(doc) {
-	return serializeDocument({doc, citationStyle: citationStyleId.value});
+function serializeBodyText(doc, citationOrder) {
+	return serializeDocument({
+		doc,
+		citationStyle: citationStyleId.value,
+		citationOrder,
+	});
 }
 
 function updateDirtyState() {
@@ -655,8 +661,16 @@ async function saveDocument() {
 async function persistDocument(doc) {
 	if (!doc) return false;
 	const serialized = serializeBodyText(doc);
+	let citationOrder;
+	if (
+		getCitationFormatter() &&
+		!isLoadingCitationStyle.value &&
+		!hasCitationStyleError.value
+	) {
+		citationOrder = bibliography.value.map(({id}) => id);
+	}
 	const formData = new FormData();
-	formData.append('bodyText', serialized);
+	formData.append('bodyText', serializeBodyText(doc, citationOrder));
 	const {data, fetch} = useFetch(bodyTextApiUrl, {
 		method: 'PUT',
 		body: formData,
@@ -669,6 +683,9 @@ async function persistDocument(doc) {
 	updateDirtyState();
 	isSaved.value = true;
 	setTimeout(() => (isSaved.value = false), 1500);
+	if (citationOrder !== undefined) {
+		emit('citation-order-saved');
+	}
 	return true;
 }
 
@@ -762,11 +779,25 @@ function applyImportedDocument(doc, uploadedFiles) {
 }
 
 /** Serialize the live document, including edits that have not been saved. */
-async function getHTML() {
+async function getHTML({includeBibliography = false} = {}) {
 	const editor = editorRef.value;
 	const doc = editor?.document ?? editor?.editorView?.state?.doc;
 	if (!doc) throw new Error(t('common.error'));
-	return editorDocumentToHTML(doc);
+	if (!includeBibliography) return editorDocumentToHTML(doc);
+	const citations = getCitationList(doc);
+	if (!citations.length) return editorDocumentToHTML(doc);
+	if (isLoadingCitationStyle.value) {
+		throw new Error(t('publication.bodyText.citationStyle.loading'));
+	}
+	const formatter = getCitationFormatter();
+	if (hasCitationStyleError.value || !formatter) {
+		throw new Error(t('publication.bodyText.citationStyle.error'));
+	}
+	return editorDocumentToHTML(doc, {
+		heading: t('submission.citations'),
+		entries: formatter.bibliography(citations),
+		references: references.value,
+	});
 }
 
 defineExpose({isDirty, getHTML, exitFullscreen});

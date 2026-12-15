@@ -36,7 +36,7 @@ export function useBodyTextConversion({
 		if (isExporting.value) return;
 		isExporting.value = true;
 		try {
-			previewHTML.value = await getHTML();
+			previewHTML.value = await getHTML({includeBibliography: true});
 			isPreviewing.value = true;
 		} catch (error) {
 			showExportError(error);
@@ -72,12 +72,16 @@ export function useBodyTextConversion({
 		return saveGalley(pdf, '/pdf');
 	}
 
-	async function exportHTML() {
+	async function exportHTML({includeBibliography = false} = {}) {
 		if (isExporting.value) return;
 		isExporting.value = true;
 		exportStatus.value = '';
 		try {
-			const html = preparePDFHTML(await getHTML(), document.baseURI);
+			// TODO: Assemble the HTML galley on the backend with options to include publication metadata and the cited references.
+			const html = preparePDFHTML(
+				await getHTML({includeBibliography}),
+				document.baseURI,
+			);
 			await saveGalley(
 				new Blob(
 					[

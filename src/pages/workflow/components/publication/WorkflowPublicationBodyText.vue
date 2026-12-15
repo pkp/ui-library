@@ -8,6 +8,7 @@
 			:locale="props.publication.locale"
 			:import-file="importFile"
 			@import-finished="clearImportParams"
+			@citation-order-saved="workflowStore.triggerDataChange()"
 		>
 			<template #document-actions="{canConvert}">
 				<DropdownActions
@@ -20,7 +21,7 @@
 							name: 'exportHTML',
 							label: t('publication.bodyText.exportToHTML'),
 							disabled: !canConvert || isExporting,
-							actionFn: exportHTML,
+							actionFn: () => exportHTML(),
 						},
 						{
 							name: 'previewPDF',
@@ -79,7 +80,7 @@ const {
 } = useBodyTextConversion({
 	submissionId: props.submission.id,
 	publicationId: props.publication.id,
-	getHTML: () => editorRef.value.getHTML(),
+	getHTML: (options) => editorRef.value.getHTML(options),
 	onGalleySaved: () => workflowStore.triggerDataChange(),
 });
 
