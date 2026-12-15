@@ -12,6 +12,10 @@ const source = (...ids) => encodeURI(JSON.stringify(ids.map((id) => ({id}))));
 
 it('keeps a saved style visible when the journal no longer offers it', () => {
 	const enabled = [{id: 'apa', label: 'Localized APA title'}];
+	expect(getCitationStyleOptions(enabled, 'ieee', 'IEEE')).toEqual([
+		{value: 'apa', label: 'Localized APA title'},
+		{value: 'ieee', label: 'IEEE', disabled: true},
+	]);
 	expect(getCitationStyleOptions(enabled, 'ieee')).toEqual([
 		{value: 'apa', label: 'Localized APA title'},
 		{value: 'ieee', label: 'ieee', disabled: true},
