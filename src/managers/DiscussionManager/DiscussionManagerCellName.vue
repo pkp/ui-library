@@ -1,6 +1,8 @@
 <template>
-	<TableCell>
-		<div class="flex flex-col items-start py-2 text-start">
+	<TableCell class="max-w-[25em]">
+		<div
+			class="flex flex-col items-start py-2 text-start [overflow-wrap:anywhere]"
+		>
 			<span class="flex gap-x-2 text-base-normal">
 				<Icon :icon="workItemType.icon" class="h-4 w-4"></Icon>
 				{{ workItemType.type }}
