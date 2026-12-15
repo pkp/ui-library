@@ -680,18 +680,14 @@ async function persistDocument(doc) {
 	if (!doc || isSaving.value) return false;
 	const serialized = serializeBodyText(doc);
 	const style = citationStyleId.value;
-	const formData = new FormData();
-	formData.append(
-		'bodyText',
-		serializeDocument({
-			doc,
-			citationStyle: style !== savedCitationStyle.value ? style : undefined,
-		}),
-	);
 	const {data, fetch} = useFetch(bodyTextApiUrl, {
 		method: 'PUT',
 		query: {contentLocale: props.locale},
-		body: formData,
+		body: {
+			doc,
+			citationStyle:
+				style && style !== savedCitationStyle.value ? style : undefined,
+		},
 	});
 	isSaving.value = true;
 	try {
