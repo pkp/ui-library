@@ -169,6 +169,43 @@ export const DiscussionsDataMock = [
 	},
 	{
 		...CommonDefaults,
+		id: 8,
+		createdAt: '2025-03-06 06:01:17',
+		createdByUsername: 'kkarina',
+		title:
+			'Check that the supplementary data files match the figures in the revised manuscript',
+		status: 2,
+		dateDue: '2035-04-01',
+		type: 2,
+		dateStarted: '2025-08-01',
+		latestActivities: [
+			{
+				id: 315,
+				message: 'Task initiated by kkarina on 2026-01-27',
+				type: 1342177281,
+			},
+		],
+	},
+	{
+		...CommonDefaults,
+		id: 9,
+		createdAt: '2025-03-06 06:01:17',
+		createdByUsername: 'aauthor',
+		title:
+			'Supplementary_data_set_revised_after_the_second_review_round_final_version.pdf',
+		status: 2,
+		dateDue: '2035-04-01',
+		type: 1,
+		latestActivities: [
+			{
+				id: 315,
+				message: 'aauthor posted a response on 2026-01-27',
+				type: 1342177281,
+			},
+		],
+	},
+	{
+		...CommonDefaults,
 		id: 6,
 		createdAt: '2025-03-06 06:01:17',
 		createdByUsername: 'ksimone',
