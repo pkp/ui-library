@@ -294,12 +294,19 @@ const {
 	references,
 	locale: props.locale,
 });
+const bodyTextRecord = computed(() => bodyTextFile.value ?? bodyTextData.value);
 const availableCitationStyles = computed(() => {
-	const styles = (bodyTextFile.value ?? bodyTextData.value)?.citationStyles;
+	const styles = bodyTextRecord.value?.citationStyles;
 	return (styles ?? []).filter(({id}) => isCitationStyle(id));
 });
 const citationStyleOptions = computed(() =>
-	getCitationStyleOptions(availableCitationStyles.value, citationStyleId.value),
+	getCitationStyleOptions(
+		availableCitationStyles.value,
+		citationStyleId.value,
+		citationStyleId.value === savedCitationStyle.value
+			? bodyTextRecord.value?.savedCitationStyleLabel
+			: undefined,
+	),
 );
 // Fetch the citation processor while the editor's own data is loading. A
 // failure shows when the document's style is put in place.

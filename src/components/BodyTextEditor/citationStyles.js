@@ -26,10 +26,18 @@ export function isCitationStyle(styleId) {
 	return CITATION_STYLES.includes(styleId);
 }
 
-export function getCitationStyleOptions(availableStyles, currentId) {
+export function getCitationStyleOptions(
+	availableStyles,
+	currentId,
+	savedStyleLabel,
+) {
 	const options = availableStyles.map(({id, label}) => ({value: id, label}));
 	if (currentId && !availableStyles.some(({id}) => id === currentId)) {
-		options.push({value: currentId, label: currentId, disabled: true});
+		options.push({
+			value: currentId,
+			label: savedStyleLabel ?? currentId,
+			disabled: true,
+		});
 	}
 	return options;
 }
