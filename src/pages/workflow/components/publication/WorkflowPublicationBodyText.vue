@@ -12,32 +12,12 @@
 			@import-finished="clearImportParams"
 		>
 			<template #content-language>
-				<div
-					v-if="Object.keys(contentLocales).length"
-					class="flex flex-wrap items-center justify-between gap-x-4 border-b border-light px-4"
-					role="group"
-					:aria-label="t('publication.bodyText.language')"
-				>
-					<strong>{{ t('publication.bodyText.language') }}</strong>
-					<div class="flex flex-wrap gap-x-4">
-						<button
-							v-for="(label, locale) in contentLocales"
-							:key="locale"
-							type="button"
-							class="border-b-2 py-3 text-lg-medium"
-							:class="
-								locale === activeLocale
-									? 'border-current text-heading'
-									: 'border-transparent text-primary'
-							"
-							:aria-pressed="locale === activeLocale"
-							:disabled="isExporting || editorRef?.isSaving"
-							@click="requestLocale(locale)"
-						>
-							{{ label }}
-						</button>
-					</div>
-				</div>
+				<BodyTextLocaleSwitcher
+					:locales="contentLocales"
+					:active-locale="activeLocale"
+					:disabled="isExporting || editorRef?.isSaving"
+					@select="requestLocale"
+				/>
 			</template>
 			<template #document-actions="{canConvert}">
 				<DropdownActions
@@ -83,6 +63,7 @@
  */
 import {ref, computed, watch, nextTick, onMounted, onBeforeUnmount} from 'vue';
 import BodyTextEditor from '@/components/BodyTextEditor/BodyTextEditor.vue';
+import BodyTextLocaleSwitcher from '@/components/BodyTextEditor/BodyTextLocaleSwitcher.vue';
 import DropdownActions from '@/components/DropdownActions/DropdownActions.vue';
 import WorkflowPublicationBodyTextPDF from './WorkflowPublicationBodyTextPDF.vue';
 import {useBodyTextConversion} from './useBodyTextConversion.js';
