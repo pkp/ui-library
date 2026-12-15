@@ -1,5 +1,5 @@
 <template>
-	<TableCell>
+	<TableCell class="max-w-[25em]">
 		<div class="flex flex-col items-start">
 			<ol
 				v-if="recentNotePostedActivity && groupedActivities.length > 1"

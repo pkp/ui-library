@@ -1,5 +1,5 @@
 <template>
-	<TableCell class="max-w-[25em]">
+	<TableCell class="max-w-[40em]">
 		<div
 			class="flex flex-col items-start py-2 text-start [overflow-wrap:anywhere]"
 		>
