@@ -56,9 +56,12 @@ export const usePkpCommentsStore = defineStore('pkpComments', () => {
 		allCommentsCount.value = _allCommentsCount;
 		nestedStyles.value = _nestedStyles;
 
-		// Load comments for all publications
+		// Load comments only for publications that have some. The count already
+		// includes the current user's own unapproved comments.
 		publications.value.forEach((publication) => {
-			loadComments(publication.id);
+			if (commentsCountPerPublication.value[publication.id] > 0) {
+				loadComments(publication.id);
+			}
 		});
 	}
 
@@ -257,7 +260,10 @@ export const usePkpCommentsStore = defineStore('pkpComments', () => {
 							);
 							// An approved comment is also counted in "All Comments (n)".
 							if (comment.isApproved) {
-								allCommentsCount.value = Math.max(0, allCommentsCount.value - 1);
+								allCommentsCount.value = Math.max(
+									0,
+									allCommentsCount.value - 1,
+								);
 							}
 						} else {
 							openDialogNetworkError();
