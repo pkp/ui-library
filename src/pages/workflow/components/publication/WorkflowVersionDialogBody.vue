@@ -1,6 +1,6 @@
 <template>
 	<DialogBody>
-		<PkpForm v-bind="form" @cancel="onCloseFn" @set="set" />
+		<PkpForm v-bind="form" @cancel="closeDialog" @set="set" />
 	</DialogBody>
 </template>
 
@@ -16,9 +16,10 @@ const props = defineProps({
 		validator: (value) =>
 			['createNewVersion', 'sendToTextEditor'].includes(value),
 	},
-	onCloseFn: {
+	/** Passed by the dialog, closes only this dialog */
+	onClose: {
 		type: Function,
-		default: () => () => {},
+		required: true,
 	},
 	file: {
 		type: Object,
@@ -26,8 +27,13 @@ const props = defineProps({
 	},
 });
 
+// Called without arguments: the dialog would read one as the origin of the close
+function closeDialog() {
+	props.onClose();
+}
+
 const {form, set} = useWorkflowVersionForm(props.mode, {
-	closeDialog: props.onCloseFn,
+	closeDialog,
 	file: props.file,
 });
 </script>

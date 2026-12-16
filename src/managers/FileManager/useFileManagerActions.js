@@ -23,7 +23,7 @@ export function useFileManagerActions() {
 		{fileStage, submission, submissionStageId, file},
 		finishedCallback,
 	) {
-		const {openDialog, closeDialog} = useModal();
+		const {openDialog} = useModal();
 
 		openDialog({
 			title: t('fileManager.sendFileToTextEditor'),
@@ -32,7 +32,6 @@ export function useFileManagerActions() {
 				mode: 'sendToTextEditor',
 				file,
 				displayDefaultFooter: false,
-				onCloseFn: () => closeDialog(),
 			},
 			showCloseButton: false,
 			modalStyle: 'basic',
