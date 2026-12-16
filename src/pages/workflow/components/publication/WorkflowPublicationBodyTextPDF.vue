@@ -12,10 +12,10 @@
 				:title="t('common.edit')"
 				@click="emit('edit')"
 			/>
-			<h2 class="text-xl-normal uppercase text-heading">
+			<h3 class="text-xl-normal uppercase text-heading">
 				<strong>{{ t('publication.bodyText.pdf.publication') }}</strong>
 				{{ t('common.preview') }}: PDF
-			</h2>
+			</h3>
 		</header>
 		<iframe
 			v-if="pdfUrl"
