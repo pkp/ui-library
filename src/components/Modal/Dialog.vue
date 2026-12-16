@@ -97,6 +97,8 @@ import Icon from '@/components/Icon/Icon.vue';
 const props = defineProps({
 	/** Used only internally, don't pass this prop via openDialog */
 	opened: {type: Boolean, default: false},
+	/** Used only internally, don't pass this prop via openDialog. Identifies the dialog in the modal store */
+	dialogId: {type: Number, default: null},
 	/** Title of the dialog */
 	title: {type: String, required: false, default: ''},
 	/** Message to be displayed, for more complex messages use bodyComponent&bodyProps */
@@ -183,7 +185,7 @@ function onClose(triggerOrigin) {
 		props.close();
 	}
 
-	emit('close');
+	emit('close', props.dialogId);
 }
 
 function fireCallback(callback) {
