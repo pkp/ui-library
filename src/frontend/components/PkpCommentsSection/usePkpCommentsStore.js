@@ -37,6 +37,7 @@ export const usePkpCommentsStore = defineStore('pkpComments', () => {
 	 * @param {number} [props.itemsPerPage=10] - Number of items per page
 	 * @param {string} props.loginUrl - URL for login redirect
 	 * @param {number} [props.allCommentsCount=0] - Total comments count across all publications
+	 * @param {Object|null} [props.commentsCountPerPublication=null] - Comments count per publication, including the current user's own unapproved comments
 	 */
 	function initialize(
 		{
@@ -46,6 +47,7 @@ export const usePkpCommentsStore = defineStore('pkpComments', () => {
 			itemsPerPage: _itemsPerPage = 10,
 			loginUrl: _loginUrl,
 			allCommentsCount: _allCommentsCount = 0,
+			commentsCountPerPublication: _commentsCountPerPublication = null,
 		},
 		_nestedStyles = {},
 	) {
@@ -59,8 +61,13 @@ export const usePkpCommentsStore = defineStore('pkpComments', () => {
 		allCommentsCount.value = _allCommentsCount;
 		nestedStyles.value = _nestedStyles;
 
-		// Load comments for all publications
-		loadComments();
+		// Load comments, unless the counts from the server show there are none
+		const hasComments =
+			!_commentsCountPerPublication ||
+			Object.values(_commentsCountPerPublication).some((count) => count > 0);
+		if (hasComments) {
+			loadComments();
+		}
 	}
 
 	// Get current user (global)

@@ -42,6 +42,11 @@ const props = defineProps({
 	itemsPerPage: {type: Number, required: true},
 	loginUrl: {type: String, required: true},
 	allCommentsCount: {type: Number, required: true},
+	/**
+	 * Comments count per publication, including the current user's own unapproved comments.
+	 * When given and all counts are zero, comments are not requested from the API.
+	 */
+	commentsCountPerPublication: {type: [Object, Array], default: null},
 	styles: {type: Object, default: () => ({})},
 });
 
