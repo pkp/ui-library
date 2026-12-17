@@ -772,6 +772,8 @@ window.pkp = {
 		'form.multilingualProgress': '{$count}/{$total} languages completed',
 		'form.saved': 'Saved',
 		'form.submit': 'Submit',
+		'galley.generatedFrom.textEditor': 'Generated from text editor',
+		'galley.revision': 'Revision {$revision}',
 		'grid.action.addContributor': 'Add Contributor',
 		'grid.action.addGalley': 'Add galley',
 		'grid.action.addNavigationMenu': 'Add Menu',
@@ -1459,6 +1461,7 @@ window.pkp = {
 		'submission.informationCenter.metadata': 'Metadata',
 		'submission.layout.galleys': 'Galleys',
 		'submission.layout.newGalley': 'Create New Galley',
+		'submission.layout.viewGalley': 'View Galley',
 		'submission.list.assignEditor': 'Assign Editor',
 		'submission.list.changeSubmissionLanguage.buttonLabel': 'Change',
 		'submission.list.changeSubmissionLanguage.currentLanguage':
