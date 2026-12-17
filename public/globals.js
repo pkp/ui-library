@@ -1475,6 +1475,15 @@ window.pkp = {
 		'submission.review': 'Review',
 		'submission.reviewRound.authorResponse': "Author's Response",
 		'submission.reviewRound.authorResponse.completedOn': 'Completed on',
+		'submission.reviewRound.authorResponse.delete.button': 'Delete response',
+		'submission.reviewRound.authorResponse.delete.message':
+			'This will delete the response and clear the request. The editor will need to request a response again. This action cannot be undone.',
+		'submission.reviewRound.authorResponse.delete.message.publiclyVisible':
+			'This will delete the response and remove it from the article page. It will also clear the request, so the editor will need to request a response again. This action cannot be undone.',
+		'submission.reviewRound.authorResponse.delete.title':
+			'Delete this response?',
+		'submission.reviewRound.authorResponse.delete.title.publiclyVisible':
+			'Delete this public response?',
 		'submission.reviewRound.authorResponse.markAsComplete.message':
 			'You can still modify this response after marking it as complete.',
 		'submission.reviewRound.authorResponse.markAsComplete.message.publiclyVisible':
