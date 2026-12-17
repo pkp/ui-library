@@ -14,8 +14,8 @@ export function canManageAuthorResponse(submission, stageId) {
 	]);
 }
 
-// Only a completed response to publicly visible reviews reaches the article page
-export function isAuthorResponseOnArticlePage(authorResponse) {
+// A completed response to publicly visible reviews, which belongs on the article page once the version is published
+export function isAuthorResponsePublic(authorResponse) {
 	return !!authorResponse?.isPublic && !!authorResponse?.dateConfirmed;
 }
 
