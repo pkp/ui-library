@@ -36,7 +36,7 @@
 					: ''
 			"
 		>
-			<TableRow v-for="author in store.authors" :key="author.id">
+			<TableRow v-for="author in store.authorRows" :key="author.id">
 				<component
 					:is="Components[column.component] || column.component"
 					v-for="(column, i) in store.columns"

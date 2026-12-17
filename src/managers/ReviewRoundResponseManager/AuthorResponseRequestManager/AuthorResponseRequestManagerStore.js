@@ -11,7 +11,10 @@ import {
 import {useFetch} from '@/composables/useFetch';
 import {useModal} from '@/composables/useModal';
 import AuthorResponseViewModal from '@/managers/ReviewRoundResponseManager/AuthorResponseViewModal.vue';
-import {useAuthorResponse} from '@/managers/ReviewRoundResponseManager/useAuthorResponse';
+import {
+	isAuthorResponseOnArticlePage,
+	useAuthorResponse,
+} from '@/managers/ReviewRoundResponseManager/useAuthorResponse';
 import {useLocalize} from '@/composables/useLocalize';
 import {useDataChanged} from '@/composables/useDataChanged';
 export const useReviewRoundAuthorResponseRequestStore = defineComponentStore(
@@ -52,7 +55,9 @@ export const useReviewRoundAuthorResponseRequestStore = defineComponentStore(
 			getReviewAssignmentsForRound,
 		} = useSubmission();
 
-		const {triggerDataChange} = useDataChanged();
+		const {triggerDataChange} = useDataChanged(() =>
+			Promise.all([fetchParticipants(), fetchPublication()]),
+		);
 
 		const authorReviewResponseRequestConfig = extender.addFns(
 			useReviewRoundAuthorResponseConfig(),
@@ -76,6 +81,18 @@ export const useReviewRoundAuthorResponseRequestStore = defineComponentStore(
 		const hasNoActiveAuthors = computed(
 			() => !!participants.value && !authors.value.length,
 		);
+
+		// A submitted response stays visible even once its author is unassigned or disabled, so it can still be managed
+		const authorRows = computed(() => {
+			const rows = [...authors.value];
+			const submitter = reviewRound.value.authorResponse?.submittedByUser;
+
+			if (submitter && !rows.some((author) => author.id === submitter.id)) {
+				rows.push(submitter);
+			}
+
+			return rows;
+		});
 
 		/**
 		 * Determine if the review round has an author response.
@@ -247,14 +264,25 @@ export const useReviewRoundAuthorResponseRequestStore = defineComponentStore(
 		 */
 		async function responseDelete() {
 			const {openDialog} = useModal();
+			const isOnArticlePage = isAuthorResponseOnArticlePage(
+				reviewRound.value.authorResponse,
+			);
 
 			openDialog({
-				title: t('common.delete'),
-				message: t('common.confirmDelete'),
+				title: isOnArticlePage
+					? t(
+							'submission.reviewRound.authorResponse.delete.title.publiclyVisible',
+						)
+					: t('submission.reviewRound.authorResponse.delete.title'),
+				message: isOnArticlePage
+					? t(
+							'submission.reviewRound.authorResponse.delete.message.publiclyVisible',
+						)
+					: t('submission.reviewRound.authorResponse.delete.message'),
 				modalStyle: 'negative',
 				actions: [
 					{
-						label: t('common.ok'),
+						label: t('submission.reviewRound.authorResponse.delete.button'),
 						isWarnable: true,
 						callback: async (close) => {
 							const {apiUrl: responseUrl} = useUrl(
@@ -293,6 +321,7 @@ export const useReviewRoundAuthorResponseRequestStore = defineComponentStore(
 			responseDelete,
 			responseRevert,
 			authors,
+			authorRows,
 			hasNoActiveAuthors,
 			reviewHasResponse,
 			isResponseRequested,
