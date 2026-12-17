@@ -557,12 +557,7 @@ export default {
 					 * @param {{temporaryFileId: int}} data
 					 */
 					success: (data) => {
-						// Triggers GET request to download TemporaryFile with id of temporaryFileId
-						const anchor = document.createElement('a');
-						anchor.href = `${this.doiApiUrl}/exports/${data.temporaryFileId}`;
-						document.body.appendChild(anchor);
-						anchor.click();
-						document.body.removeChild(anchor);
+						this.downloadExportedFile(data.temporaryFileId);
 
 						pkp.eventBus.$emit(
 							'notify',
@@ -570,9 +565,52 @@ export default {
 							'success'
 						);
 					},
-					error: (response) => this.ajaxErrorCallback(response),
+					error: (response) => this.onExportError(response),
 					complete: () => this.onBulkActionComplete(),
 				});
+			});
+		},
+		/**
+		 * Triggers GET request to download an exported TemporaryFile
+		 *
+		 * @param {Number} temporaryFileId
+		 */
+		downloadExportedFile(temporaryFileId) {
+			const anchor = document.createElement('a');
+			anchor.href = `${this.doiApiUrl}/exports/${temporaryFileId}`;
+			document.body.appendChild(anchor);
+			anchor.click();
+			document.body.removeChild(anchor);
+		},
+		/**
+		 * Shows the export errors, and offers the invalid XML for download if there is any
+		 *
+		 * @param {Object} response The response from jQuery's ajax request
+		 */
+		onExportError(response) {
+			const {errorMessage, temporaryFileId} = response.responseJSON || {};
+			if (!temporaryFileId) {
+				this.ajaxErrorCallback(response);
+				return;
+			}
+
+			this.openDialog({
+				name: 'exportError',
+				title: this.__('common.error'),
+				message: errorMessage,
+				actions: [
+					{
+						label: this.__('common.ok'),
+						callback: () => this.$modal.hide('exportError'),
+					},
+					{
+						label: this.__('manager.dois.actions.export.downloadInvalid'),
+						callback: () => {
+							this.downloadExportedFile(temporaryFileId);
+							this.$modal.hide('exportError');
+						},
+					},
+				],
 			});
 		},
 		/**
