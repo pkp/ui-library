@@ -14,6 +14,11 @@ export function canManageAuthorResponse(submission, stageId) {
 	]);
 }
 
+// A completed response to publicly visible reviews, which belongs on the article page once the version is published
+export function isAuthorResponsePublic(authorResponse) {
+	return !!authorResponse?.isPublic && !!authorResponse?.dateConfirmed;
+}
+
 /** The author response, and the completion status an editor sets on it. */
 export function useAuthorResponse({
 	submission,
