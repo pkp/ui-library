@@ -109,6 +109,7 @@ export function useReviewRoundAuthorResponseConfig() {
 		if (response.dateConfirmed) {
 			actions.push({
 				label: t('editor.review.revertDecision'),
+				icon: 'History',
 				name: Actions.RESPONSE_REVERT,
 				disabled: submittingUser.id !== authorUser.id,
 			});
