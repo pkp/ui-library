@@ -230,7 +230,7 @@ export function useWorkflowActions() {
 	}
 
 	function workflowCreateNewVersion() {
-		const {openDialog, closeDialog} = useModal();
+		const {openDialog} = useModal();
 
 		openDialog({
 			title: t('publication.createVersion'),
@@ -238,7 +238,6 @@ export function useWorkflowActions() {
 			bodyProps: {
 				mode: 'createNewVersion',
 				displayDefaultFooter: false,
-				onCloseFn: () => closeDialog(),
 			},
 			showCloseButton: false,
 			modalStyle: 'basic',

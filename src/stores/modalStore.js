@@ -29,19 +29,43 @@ export const useModalStore = defineStore('modal', () => {
 	/** dialogProps coming from openDialog */
 	const dialogProps = ref({});
 	const dialogOpened = ref(false);
+	/** Identifies the opened dialog, every openDialog gets a new one */
+	const dialogId = ref(null);
+	let lastDialogId = 0;
 
 	function openDialog(_dialogProps) {
 		if (_dialogProps.bodyComponent) {
 			_dialogProps.bodyComponent = markRaw(_dialogProps.bodyComponent);
 		}
 		dialogProps.value = _dialogProps;
+		dialogId.value = ++lastDialogId;
 		dialogOpened.value = true;
 	}
-	function closeDialog(triggerLegacyCloseHandler = true) {
+
+	/**
+	 * Close the opened dialog.
+	 *
+	 * With closedDialogId the dialog is closed only if it is still the opened
+	 * one. The close function a dialog gives to its action callbacks passes it.
+	 * There is only one dialog at a time, so a dialog that opens while another
+	 * is opened replaces it, e.g. the error dialog of a request that a
+	 * confirmation dialog started. When the callback of the replaced dialog
+	 * then calls its close function, the new dialog stays open.
+	 *
+	 * Without closedDialogId the opened dialog is closed, whichever it is.
+	 */
+	function closeDialog(
+		triggerLegacyCloseHandler = true,
+		closedDialogId = null,
+	) {
+		if (closedDialogId !== null && closedDialogId !== dialogId.value) {
+			return;
+		}
 		if (triggerLegacyCloseHandler && dialogProps.value.closeLegacyHandler) {
 			dialogProps.value.closeLegacyHandler();
 		}
 		dialogProps.value = {};
+		dialogId.value = null;
 		dialogOpened.value = false;
 	}
 
@@ -316,6 +340,7 @@ export const useModalStore = defineStore('modal', () => {
 		/** opening dialog */
 		dialogProps,
 		dialogOpened,
+		dialogId,
 		openDialogNetworkError,
 		openDialog,
 		closeDialog,

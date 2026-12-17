@@ -11,9 +11,10 @@
 	>
 		<component :is="component1" v-bind="sideModal1?.props" />
 		<PkpDialog
-			:key="JSON.stringify(dialogProps)"
+			:key="dialogId"
 			:opened="dialogOpened && dialogLevel === 1"
 			v-bind="dialogProps"
+			:dialog-id="dialogId"
 			@close="closeDialog"
 		></PkpDialog>
 
@@ -34,9 +35,10 @@
 				v-bind="sideModal2?.props"
 			/>
 			<PkpDialog
-				:key="JSON.stringify(dialogProps)"
+				:key="dialogId"
 				:opened="dialogOpened && dialogLevel === 2"
 				v-bind="dialogProps"
+				:dialog-id="dialogId"
 				@close="closeDialog"
 			></PkpDialog>
 			<SideModal
@@ -56,9 +58,10 @@
 					v-bind="sideModal3?.props"
 				/>
 				<PkpDialog
-					:key="JSON.stringify(dialogProps)"
+					:key="dialogId"
 					:opened="dialogOpened && dialogLevel === 3"
 					v-bind="dialogProps"
+					:dialog-id="dialogId"
 					@close="closeDialog"
 				></PkpDialog>
 				<SideModal
@@ -78,9 +81,10 @@
 						v-bind="sideModal4?.props"
 					/>
 					<PkpDialog
-						:key="JSON.stringify(dialogProps)"
+						:key="dialogId"
 						:opened="dialogOpened && dialogLevel === 4"
 						v-bind="dialogProps"
+						:dialog-id="dialogId"
 						@close="closeDialog"
 					></PkpDialog>
 					<SideModal
@@ -100,9 +104,10 @@
 							v-bind="sideModal5?.props"
 						/>
 						<PkpDialog
-							:key="JSON.stringify(dialogProps)"
+							:key="dialogId"
 							:opened="dialogOpened && dialogLevel === 5"
 							v-bind="dialogProps"
+							:dialog-id="dialogId"
 							@close="closeDialog"
 						></PkpDialog>
 					</SideModal>
@@ -111,9 +116,10 @@
 		</SideModal>
 	</SideModal>
 	<PkpDialog
-		:key="JSON.stringify(dialogProps)"
+		:key="dialogId"
 		:opened="dialogOpened && dialogLevel === 0"
 		v-bind="dialogProps"
+		:dialog-id="dialogId"
 		@close="closeDialog"
 	></PkpDialog>
 </template>
@@ -134,6 +140,7 @@ const {
 	sideModal5,
 	dialogProps,
 	dialogOpened,
+	dialogId,
 	dialogLevel,
 } = storeToRefs(useModalStore());
 
@@ -193,7 +200,8 @@ function close(modalId, returnData) {
 	modalStore.closeSideModalById(true, modalId, returnData);
 }
 
-function closeDialog() {
-	modalStore.closeDialog();
+// A dialog reports its own id, so that it cannot close the dialog that replaced it
+function closeDialog(closedDialogId) {
+	modalStore.closeDialog(true, closedDialogId);
 }
 </script>
