@@ -9,7 +9,7 @@ import {useModal} from '@/composables/useModal';
 import {useFormChanged} from '@/composables/useFormChanged';
 import {
 	canManageAuthorResponse,
-	isAuthorResponseOnArticlePage,
+	isAuthorResponsePublic,
 } from './useAuthorResponse';
 
 import AuthorResponseInfo from './AuthorResponseInfo.vue';
@@ -216,7 +216,7 @@ export function useAuthorResponseForm(
 	async function handleFormSubmission(formData) {
 		// Only a public response marked as complete is on the article page, where saving changes it straight away; cancelling keeps the form open unsaved
 		if (
-			isAuthorResponseOnArticlePage(reviewRound.authorResponse) &&
+			isAuthorResponsePublic(reviewRound.authorResponse) &&
 			!(await confirmSaveToPublicResponse())
 		) {
 			return {};

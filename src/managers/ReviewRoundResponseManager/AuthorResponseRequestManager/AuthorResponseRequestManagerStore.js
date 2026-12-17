@@ -12,7 +12,7 @@ import {useFetch} from '@/composables/useFetch';
 import {useModal} from '@/composables/useModal';
 import AuthorResponseViewModal from '@/managers/ReviewRoundResponseManager/AuthorResponseViewModal.vue';
 import {
-	isAuthorResponseOnArticlePage,
+	isAuthorResponsePublic,
 	useAuthorResponse,
 } from '@/managers/ReviewRoundResponseManager/useAuthorResponse';
 import {useLocalize} from '@/composables/useLocalize';
@@ -84,6 +84,11 @@ export const useReviewRoundAuthorResponseRequestStore = defineComponentStore(
 
 		// A submitted response stays visible even once its author is unassigned or disabled, so it can still be managed
 		const authorRows = computed(() => {
+			// The row's actions need both, so hold the rows back rather than open a window on half-loaded data
+			if (!participants.value || !publication.value) {
+				return [];
+			}
+
 			const rows = [...authors.value];
 			const submitter = reviewRound.value.authorResponse?.submittedByUser;
 
@@ -264,17 +269,17 @@ export const useReviewRoundAuthorResponseRequestStore = defineComponentStore(
 		 */
 		async function responseDelete() {
 			const {openDialog} = useModal();
-			const isOnArticlePage = isAuthorResponseOnArticlePage(
+			const isPublicResponse = isAuthorResponsePublic(
 				reviewRound.value.authorResponse,
 			);
 
 			openDialog({
-				title: isOnArticlePage
+				title: isPublicResponse
 					? t(
 							'submission.reviewRound.authorResponse.delete.title.publiclyVisible',
 						)
 					: t('submission.reviewRound.authorResponse.delete.title'),
-				message: isOnArticlePage
+				message: isPublicResponse
 					? t(
 							'submission.reviewRound.authorResponse.delete.message.publiclyVisible',
 						)

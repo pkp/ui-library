@@ -1504,7 +1504,7 @@ window.pkp = {
 		'submission.reviewRound.authorResponse.delete.message':
 			'This will delete the response and clear the request. The editor will need to request a response again. This action cannot be undone.',
 		'submission.reviewRound.authorResponse.delete.message.publiclyVisible':
-			'This will delete the response and remove it from the article page. It will also clear the request, so the editor will need to request a response again. This action cannot be undone.',
+			'This will delete the response, and it will not appear on the article page. It will also clear the request, so the editor will need to request a response again. This action cannot be undone.',
 		'submission.reviewRound.authorResponse.delete.title':
 			'Delete this response?',
 		'submission.reviewRound.authorResponse.delete.title.publiclyVisible':
