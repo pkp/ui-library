@@ -8,6 +8,9 @@ const config = {
         '@chromatic-com/storybook',
         "@storybook/addon-docs"
     ],
+	core: {
+		disableTelemetry: true,
+	},
 	framework: {
 		name: '@storybook/vue3-vite',
 		options: {
