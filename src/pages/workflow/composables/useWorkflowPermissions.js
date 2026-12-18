@@ -63,11 +63,16 @@ export function useWorkflowPermissions({submission, selectedPublication}) {
 			) {
 				canAccessProduction = true;
 			}
+			// Managers and administrators publish, and so does an editor assigned
+			// to the submission (section editor, guest editor, series editor,
+			// moderator), unless the assignment is "recommend only". This is the
+			// rule the publish, unpublish and version endpoints authorize.
 			if (
 				!productionStage.currentUserCanRecommendOnly &&
 				hasIntersection(productionStage.currentUserAssignedRoles, [
 					pkp.const.ROLE_ID_SITE_ADMIN,
 					pkp.const.ROLE_ID_MANAGER,
+					pkp.const.ROLE_ID_SUB_EDITOR,
 				])
 			) {
 				canPublish = true;
@@ -84,7 +89,9 @@ export function useWorkflowPermissions({submission, selectedPublication}) {
 			canAccessEditorialHistory = true;
 		}
 
-		if (canPublish || canEditPublication) {
+		// Changing the language is a change to the publication, and the server
+		// refuses it to a user who may not edit the publication
+		if (canEditPublication) {
 			canChangeSubmissionLanguage = true;
 		}
 
