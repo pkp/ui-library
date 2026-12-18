@@ -13,7 +13,7 @@
 				@toggle="toggleExpanded(item.id)"
 			/>
 		</template>
-		<template v-slot:itemExpanded="{item}">
+		<template v-slot:itemExpanded>
 			<list>
 				<list-item>
 					Ut enim ad minim veniam, quis nostrud
