@@ -76,7 +76,7 @@ export default {
 		title: {
 			type: String,
 			default() {
-				return {};
+				return '';
 			}
 		}
 	},

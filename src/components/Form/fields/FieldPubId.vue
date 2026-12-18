@@ -144,7 +144,7 @@ export default {
 		submissionId: {
 			type: Number,
 			default() {
-				return '';
+				return 0;
 			}
 		},
 		publicationId: {
