@@ -72,11 +72,16 @@ export default {
 					// @see https://github.com/tinymce/tinymce/discussions/7342
 					forced_root_block: 'div',
 
+					// Place the toolbar after the input in the DOM so that the tab
+					// order matches the visual order: input, then the formatting button.
+					toolbar_location: 'bottom',
+
 					toolbar_groups: {
 						formatgroup: {
 							icon: 'text-color',
 							tooltip: this.i18nFormattingLabel,
-							items: this.formatToolbar,
+							// One group, so that the arrow keys reach every button
+							items: this.formatToolbar.replace(/\s*\|\s*/g, ' ').trim(),
 						},
 					},
 
@@ -119,6 +124,12 @@ export default {
 			};
 		},
 	},
+	mounted() {
+		document.addEventListener('keydown', this.leavePopupToolbar, true);
+	},
+	beforeUnmount() {
+		document.removeEventListener('keydown', this.leavePopupToolbar, true);
+	},
 	methods: {
 		/**
 		 * When TinyMCE emits the blur event
@@ -131,37 +142,54 @@ export default {
 		/**
 		 * Close the popup toolbar
 		 *
-		 * The popup toolbar will remain open after the user moves focus away
-		 * from the input field. This seems to be a bug with our implementation.
-		 * I could not reproduce it in TinyMCE's official codepen examples, with
-		 * the same version of TinyMCE we're using at the time of writing this
-		 * (v5.10.7).
+		 * The popup toolbar remains open after the user moves focus away from
+		 * the input field. This seems to be a bug with our implementation.
+		 * It could not be reproduced in TinyMCE's official codepen examples.
 		 *
 		 * This is a workaround that closes the popup toolbar when the TinyMCE
-		 * editor fires the `blur` event. This works, but the `blur` event does
-		 * not cover every case. It is possible to open the popup toolbar without
-		 * moving focus into the editor. In such cases, the `blur` event is not
-		 * fired.
-		 *
-		 * To prevent such cases, we have hidden the popup toolbar button when
-		 * the field does not have focus. That way, it can not be opened unless
-		 * the field is in a focus state so that the blur event will be fired.
-		 *
-		 * See the CSS comment below for the related CSS code.
+		 * editor fires the `blur` event.
 		 */
 		closeToolbar() {
-			const toolbarButton = this.$el.querySelector('.tox-tbtn[aria-owns]');
+			const toolbarButton = this.getOpenToolbarButton();
 			if (toolbarButton) {
-				const toolbarPopup = document.getElementById(
-					toolbarButton.getAttribute('aria-owns'),
-				);
-				if (toolbarPopup) {
-					const focusEl = document.activeElement;
-					toolbarButton.click();
-					if (focusEl) {
-						focusEl.focus();
-					}
+				const focusEl = document.activeElement;
+				toolbarButton.click();
+				if (focusEl) {
+					focusEl.focus();
 				}
+			}
+		},
+
+		/**
+		 * Get the button that opened the popup toolbar, if it is open
+		 *
+		 * @return {Element|null}
+		 */
+		getOpenToolbarButton() {
+			return this.$el.querySelector(
+				'.tox-tbtn[aria-haspopup][aria-expanded="true"]',
+			);
+		},
+
+		/**
+		 * Leave the popup toolbar with Tab or Shift+Tab
+		 *
+		 * TinyMCE keeps focus on the same button when Tab is pressed in the
+		 * popup toolbar. Close the popup instead, move focus back to the button
+		 * that opened it and let the browser continue from there. TinyMCE
+		 * renders the popup outside of this component.
+		 *
+		 * @param {KeyboardEvent} event
+		 */
+		leavePopupToolbar(event) {
+			if (event.key !== 'Tab' || !event.target.closest?.('.tox-tinymce-aux')) {
+				return;
+			}
+			const toolbarButton = this.getOpenToolbarButton();
+			if (toolbarButton) {
+				toolbarButton.click();
+				toolbarButton.focus();
+				event.stopImmediatePropagation();
 			}
 		},
 	},
@@ -182,7 +210,7 @@ export default {
 	}
 
 	.tox .tox-editor-container {
-		flex-direction: row-reverse;
+		flex-direction: row;
 	}
 
 	.tox .tox-edit-area {
@@ -205,19 +233,5 @@ export default {
 		border-top: none;
 		border-inline-end: @bg-border;
 	}
-}
-
-/**
- * Hide the toolbar popup button when the field
- * is not focused. See the comment at closeToolbar().
- */
-.pkpFormField--richTextArea__control--oneline .tox-editor-header {
-	display: none !important;
-}
-
-.pkpFormField--richTextarea.-isFocused
-	.pkpFormField--richTextArea__control--oneline
-	.tox-editor-header {
-	display: grid !important;
 }
 </style>

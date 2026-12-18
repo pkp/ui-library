@@ -5,6 +5,7 @@
 	>
 		<div class="pkpFormField__heading">
 			<FormFieldLabel
+				:id="labelId"
 				:control-id="controlId"
 				:label="label"
 				:locale-label="localeLabel"
@@ -12,6 +13,7 @@
 				:required-label="t('common.required')"
 				:multilingual-label="multilingualLabel"
 				class="align-middle"
+				@click="focusEditor"
 			/>
 			<Tooltip
 				v-if="isPrimaryLocale && tooltip"
@@ -106,6 +108,146 @@ import Icon from '@/components/Icon/Icon.vue';
 import Tooltip from '@/components/Tooltip/Tooltip.vue';
 import MultilingualProgress from '@/components/MultilingualProgress/MultilingualProgress.vue';
 import FieldError from '@/components/Form/FieldError.vue';
+
+// Whether the last interaction was with the keyboard and not with a pointer
+let isUsingKeyboard = false;
+document.addEventListener('keydown', () => (isUsingKeyboard = true), true);
+document.addEventListener('pointerdown', () => (isUsingKeyboard = false), true);
+
+/**
+ * Make the toolbar a single tab stop, following the WAI-ARIA toolbar pattern
+ *
+ * TinyMCE keeps the toolbar out of the tab order and expects users to press
+ * Alt+F10, then use the arrow keys within a group and Tab between groups.
+ * Instead, the toolbar becomes one tab stop with a roving tabindex: Tab
+ * moves into the toolbar, the arrow keys (and Home/End) move between all
+ * buttons, and Tab or Shift+Tab move out again. Shift+Tab from the content
+ * returns to the last used button. Enter and Space activate a button while
+ * focus stays in the toolbar. Escape returns to the content, and TinyMCE's
+ * Alt+F10 still works.
+ *
+ * @see https://www.w3.org/WAI/ARIA/apg/patterns/toolbar/
+ * @param {Object} editor TinyMCE editor instance
+ */
+function applyToolbarKeyboardPattern(editor) {
+	const container = editor.getContainer();
+	const toolbar = container.querySelector('.tox-toolbar__primary');
+	if (!toolbar) {
+		return;
+	}
+	const itemSelector =
+		'.tox-toolbar__group > .tox-tbtn:not([disabled]), .tox-toolbar__group > .tox-split-button:not([disabled])';
+	const getItems = () => [...toolbar.querySelectorAll(itemSelector)];
+	const setTabStop = (item) => {
+		getItems().forEach((i) =>
+			i.setAttribute('tabindex', i === item ? '0' : '-1'),
+		);
+	};
+
+	// One toolbar that holds groups of buttons. TinyMCE makes every group a
+	// toolbar instead.
+	toolbar.setAttribute('role', 'toolbar');
+
+	// TinyMCE can render the groups after the editor is initialized, disable
+	// buttons, and move groups to the popup with more buttons and back when
+	// the width changes. Keep the last used button as the tab stop while it
+	// is in the toolbar, the first button otherwise.
+	let lastUsed = null;
+	const refresh = () => {
+		toolbar
+			.querySelectorAll('.tox-toolbar__group')
+			.forEach((group) => group.setAttribute('role', 'group'));
+		const items = getItems();
+		if (items.length) {
+			setTabStop(items.includes(lastUsed) ? lastUsed : items[0]);
+		}
+	};
+	refresh();
+	new MutationObserver(refresh).observe(toolbar, {
+		childList: true,
+		subtree: true,
+		attributes: true,
+		attributeFilter: ['disabled'],
+	});
+
+	// Remember the last used button as the tab stop
+	toolbar.addEventListener('focusin', (event) => {
+		const item = event.target.closest(itemSelector);
+		if (item) {
+			lastUsed = item;
+			setTabStop(item);
+		}
+	});
+
+	// The capture phase is used because TinyMCE handles the keys on the same
+	// container element.
+	container.addEventListener(
+		'keydown',
+		(event) => {
+			const item = event.target.closest(itemSelector);
+			if (!item || !toolbar.contains(item)) {
+				return;
+			}
+			if (event.key === 'Tab') {
+				// Let the browser move focus out of the toolbar
+				event.stopImmediatePropagation();
+				return;
+			}
+			if (event.key === 'Escape') {
+				// TinyMCE returns focus to the content, but leaves the key to
+				// others, such as a modal that closes with Escape.
+				editor.focus();
+				event.preventDefault();
+				event.stopImmediatePropagation();
+				return;
+			}
+			const items = getItems();
+			const index = items.indexOf(item);
+			// The buttons are in the reverse visual order in a right-to-left toolbar
+			const isRtl = getComputedStyle(toolbar).direction === 'rtl';
+			let target;
+			switch (event.key) {
+				case isRtl ? 'ArrowLeft' : 'ArrowRight':
+					target = items[(index + 1) % items.length];
+					break;
+				case isRtl ? 'ArrowRight' : 'ArrowLeft':
+					target = items[(index - 1 + items.length) % items.length];
+					break;
+				case 'Home':
+					target = items[0];
+					break;
+				case 'End':
+					target = items[items.length - 1];
+					break;
+				default:
+					return;
+			}
+			target.focus();
+			event.preventDefault();
+			event.stopImmediatePropagation();
+		},
+		true,
+	);
+
+	// TinyMCE moves focus to the content when a command runs, unless the
+	// command is called with `skip_focus`. Keep focus on a button that was
+	// activated with the keyboard. A popup toolbar is rendered outside of the
+	// editor container.
+	const isOnToolbarButton = () =>
+		isUsingKeyboard &&
+		(toolbar.contains(document.activeElement) ||
+			!!document.activeElement?.closest(
+				'.tox-tinymce-aux .tox-toolbar__group',
+			));
+	const execCommand = editor.execCommand.bind(editor);
+	editor.execCommand = (command, ui, value, args) =>
+		execCommand(
+			command,
+			ui,
+			value,
+			isOnToolbarButton() ? {...args, skip_focus: true} : args,
+		);
+}
 
 export default {
 	name: 'FieldRichTextarea',
@@ -268,9 +410,28 @@ export default {
 					// focus.
 					editor.fire('focus');
 					editor.fire('blur');
+					applyToolbarKeyboardPattern(editor);
+					this.setEditorLabel();
 				},
 				...this.init,
 			};
+		},
+		/**
+		 * A unique id for the label
+		 *
+		 * The label needs its own id, so that the editor can refer to it.
+		 */
+		labelId() {
+			return this.compileId('label');
+		},
+		/**
+		 * The text of the label, as screen readers announce it
+		 */
+		editorLabel() {
+			const label = this.localeLabel ? this.multilingualLabel : this.label;
+			return this.showRequired
+				? `${label} ${this.t('common.required')}`
+				: label;
 		},
 		/**
 		 * Is this field for language in a RTL language?
@@ -291,6 +452,12 @@ export default {
 			debounce(this.setWordCount, 250)();
 			this.$emit('change', this.name, 'value', newVal, this.localeKey);
 		},
+		describedByIds() {
+			this.setEditorLabel();
+		},
+		editorLabel() {
+			this.setEditorLabel();
+		},
 	},
 	mounted() {
 		debounce(this.setWordCount, 1000)();
@@ -308,6 +475,46 @@ export default {
 		 */
 		focus() {
 			this.isFocused = true;
+		},
+
+		/**
+		 * Move focus to the editor, like a label does for its form control
+		 */
+		focusEditor() {
+			this.$refs.editor?.getEditor()?.focus();
+		},
+
+		/**
+		 * Name the editor with the field's label
+		 *
+		 * The label's `for` attribute refers to the textarea, which TinyMCE
+		 * hides, and TinyMCE names every editing area "Rich Text Area".
+		 *
+		 * The editing area and the toolbar get the label. The editor's
+		 * container gets the field's descriptions, which screen readers read
+		 * when focus enters the editor, and not again when focus moves between
+		 * the toolbar and the editing area. The container has no name, as it
+		 * would be read in addition to the name of the editing area.
+		 */
+		setEditorLabel() {
+			const editor = this.$refs.editor?.getEditor();
+			const container = editor?.getContainer();
+			if (!container) {
+				return;
+			}
+			// The editing area is in the document of an iframe, from where it can
+			// not refer to the label.
+			editor.getBody()?.setAttribute('aria-label', this.editorLabel);
+			// Screen readers otherwise announce the editing area as a frame
+			editor.iframeElement?.setAttribute('role', 'presentation');
+			container
+				.querySelector('.tox-toolbar__primary')
+				?.setAttribute('aria-labelledby', this.labelId);
+			if (this.describedByIds) {
+				container.setAttribute('aria-describedby', this.describedByIds);
+			} else {
+				container.removeAttribute('aria-describedby');
+			}
 		},
 
 		/**
