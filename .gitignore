@@ -2,6 +2,8 @@
 node_modules
 /dist
 /storybook-static
+# Written by Storybook (10.6.11 and later) on a first local run; it records the first version that ran
+.storybook/storybook.lock
 public/styles/tinymce/**
 public/js/build/vivliostyle-pdf/**
 
