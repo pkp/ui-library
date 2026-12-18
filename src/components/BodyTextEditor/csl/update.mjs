@@ -51,7 +51,7 @@ async function refresh(folder, files) {
 const renamedStyles = JSON.parse(
 	await download(`${SOURCE}/styles/${STYLES_VERSION}/renamed-styles.json`),
 );
-for (const {id} of CITATION_STYLES) {
+for (const id of CITATION_STYLES) {
 	if (renamedStyles[id]) {
 		throw new Error(
 			`The style "${id}" is now called "${renamedStyles[id]}". Rename it in citationStyles.js; documents stored with the former name need it mapped to the new one.`,
@@ -60,7 +60,7 @@ for (const {id} of CITATION_STYLES) {
 }
 await refresh(
 	'styles',
-	CITATION_STYLES.map(({id}) => ({
+	CITATION_STYLES.map((id) => ({
 		name: `${id}.csl`,
 		url: `${SOURCE}/styles/${STYLES_VERSION}/${id}.csl`,
 	})),

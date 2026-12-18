@@ -1063,6 +1063,7 @@ export const PublicationConfig = {
 			return [
 				{
 					component: 'WorkflowPublicationBodyText',
+					key: selectedPublication.id,
 					props: {
 						submission,
 						publication: selectedPublication,

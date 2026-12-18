@@ -1,4 +1,5 @@
 import DOMPurify from 'dompurify';
+import {toLanguageTag} from '@/utils/i18n.js';
 import {bodyTextMathStyles} from '@/components/BodyTextEditor/useBodyTextEditor.js';
 
 const textColor = '#475569';
@@ -100,7 +101,11 @@ function convertMathSVGToImages(container) {
 	});
 }
 
-export function createPDFPreviewDocument(html, {baseUrl, title}) {
+export function htmlLanguage(locale) {
+	return escapeHTML(toLanguageTag(locale));
+}
+
+export function createPDFPreviewDocument(html, {baseUrl, title, locale}) {
 	const container = document.createElement('div');
 	container.innerHTML = preparePDFHTML(html, baseUrl);
 	// Open article links separately, but keep in-page navigation in the preview.
@@ -112,7 +117,7 @@ export function createPDFPreviewDocument(html, {baseUrl, title}) {
 			link.rel = 'noopener noreferrer';
 		}
 	});
-	return `<!doctype html><html><head><meta charset="utf-8">
+	return `<!doctype html><html lang="${htmlLanguage(locale)}"><head><meta charset="utf-8">
 		<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src http: https: data: blob:; style-src 'unsafe-inline';">
 		<title>${escapeHTML(title)}</title>
 		<style>${printStyles}
@@ -137,11 +142,11 @@ export function createPDFPreviewDocument(html, {baseUrl, title}) {
 		</body></html>`;
 }
 
-export async function generatePDF(html, {baseUrl, assetBaseUrl}) {
+export async function generatePDF(html, {baseUrl, assetBaseUrl, locale}) {
 	const {vivliostylePdfEngine, emitPdfFromVivliostyleWindow} = await import(
 		'vivliostyle-pdf'
 	);
-	const sourceHtml = `<!doctype html><html><head><meta charset="utf-8">
+	const sourceHtml = `<!doctype html><html lang="${htmlLanguage(locale)}"><head><meta charset="utf-8">
 		<style>${printStyles}</style></head><body>${preparePDFHTML(html, baseUrl, {mathAsImages: true})}</body></html>`;
 	const pagination = await vivliostylePdfEngine.preparePagination({
 		html: sourceHtml,

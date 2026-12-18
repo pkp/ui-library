@@ -1,14 +1,24 @@
 <template>
 	<div v-show="!isPreviewing">
 		<BodyTextEditor
+			:key="`${props.publication.id}:${activeLocale}`"
 			ref="editorRef"
 			:submission-id="props.submission.id"
 			:publication-id="props.publication.id"
 			:citations="props.publication.citations"
-			:locale="props.publication.locale"
+			:locale="activeLocale"
 			:import-file="importFile"
+			@locales-loaded="contentLocales = $event"
 			@import-finished="clearImportParams"
 		>
+			<template #content-language>
+				<BodyTextLocaleSwitcher
+					:locales="contentLocales"
+					:active-locale="activeLocale"
+					:disabled="isExporting || editorRef?.isSaving"
+					@select="requestLocale"
+				/>
+			</template>
 			<template #document-actions="{canConvert}">
 				<DropdownActions
 					ref="exportDropdownRef"
@@ -39,6 +49,7 @@
 	<WorkflowPublicationBodyTextPDF
 		v-if="isPreviewing"
 		:html="previewHTML"
+		:locale="previewLocale"
 		:save-pdf="savePDF"
 		@edit="closePDFPreview"
 	/>
@@ -52,11 +63,13 @@
  */
 import {ref, computed, watch, nextTick, onMounted, onBeforeUnmount} from 'vue';
 import BodyTextEditor from '@/components/BodyTextEditor/BodyTextEditor.vue';
+import BodyTextLocaleSwitcher from '@/components/BodyTextEditor/BodyTextLocaleSwitcher.vue';
 import DropdownActions from '@/components/DropdownActions/DropdownActions.vue';
 import WorkflowPublicationBodyTextPDF from './WorkflowPublicationBodyTextPDF.vue';
 import {useBodyTextConversion} from './useBodyTextConversion.js';
 import {useQueryParams} from '@/composables/useQueryParams';
 import {useLocalize} from '@/composables/useLocalize';
+import {useModal} from '@/composables/useModal';
 import {useWorkflowStore} from '@/pages/workflow/workflowStore';
 
 const props = defineProps({
@@ -67,10 +80,50 @@ const props = defineProps({
 const {t} = useLocalize();
 const workflowStore = useWorkflowStore();
 const editorRef = ref(null);
+const activeLocale = ref(props.publication.locale);
+const contentLocales = ref({});
+const {openDialog} = useModal();
+
+function requestLocale(locale) {
+	if (locale === activeLocale.value) return;
+	const editor = editorRef.value;
+	if (!editor?.isDirty) {
+		activeLocale.value = locale;
+		return;
+	}
+	openDialog({
+		title: t('publication.bodyText.saveChangesTitle'),
+		message: t('publication.bodyText.switchLanguage', {
+			from: contentLocales.value[activeLocale.value],
+			to: contentLocales.value[locale],
+		}),
+		actions: [
+			{
+				label: t('publication.bodyText.saveAndSwitch'),
+				callback: async (close) => {
+					close();
+					if (
+						(await editor.saveDocument()) &&
+						editorRef.value === editor &&
+						!editor.isDirty
+					) {
+						activeLocale.value = locale;
+					}
+				},
+			},
+			{
+				label: t('common.cancel'),
+				isWarnable: true,
+				callback: (close) => close(),
+			},
+		],
+	});
+}
 const exportDropdownRef = ref(null);
 const {
 	isPreviewing,
 	previewHTML,
+	previewLocale,
 	isExporting,
 	exportStatus,
 	previewPDF,
@@ -80,6 +133,7 @@ const {
 	submissionId: props.submission.id,
 	publicationId: props.publication.id,
 	getHTML: () => editorRef.value.getHTML(),
+	getLocale: () => activeLocale.value,
 	onGalleySaved: () => workflowStore.triggerDataChange(),
 });
 
