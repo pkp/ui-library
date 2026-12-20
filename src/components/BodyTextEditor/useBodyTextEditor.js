@@ -1,4 +1,5 @@
 import {useUrl} from '@/composables/useUrl';
+import {manuscript} from '@sciflow/pandoc-ast';
 import {DOMSerializer} from 'prosemirror-model';
 
 /**
@@ -7,7 +8,24 @@ import {DOMSerializer} from 'prosemirror-model';
  * dirty-state comparison.
  */
 export function useBodyTextEditor() {
-	return {loadMathJax, transformCitationsForEditor, serializeDocument};
+	return {
+		loadMathJax,
+		transformCitationsForEditor,
+		serializeDocument,
+		getInitialDocument,
+	};
+}
+
+/**
+ * Prepares a translation for the editor to match what’s stored in the backend
+ */
+function getInitialDocument(doc) {
+	if (doc === null) return manuscript.topNodeType.createAndFill().toJSON();
+	// Match the editor's JSON for a saved empty document
+	if (doc.type === 'doc' && !doc.content?.length) {
+		return manuscript.nodeFromJSON(doc).toJSON();
+	}
+	return doc;
 }
 
 /** Serialize the live document using its configured schema, not the editor UI DOM. */

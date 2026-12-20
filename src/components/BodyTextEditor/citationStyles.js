@@ -12,23 +12,32 @@
  * stores a citation as plain text and does not place citations in notes.
  */
 export const CITATION_STYLES = [
-	{id: 'ieee', label: 'IEEE'},
-	{id: 'nlm-citation-sequence', label: 'Vancouver (NLM)'},
-	{id: 'acm-sig-proceedings', label: 'ACM SIG Proceedings'},
-	{id: 'apa', label: 'APA (7th edition)'},
-	{id: 'chicago-author-date', label: 'Chicago (author-date)'},
-	{id: 'harvard-cite-them-right', label: 'Harvard (Cite Them Right)'},
-	{id: 'modern-language-association', label: 'MLA (9th edition)'},
-	{id: 'associacao-brasileira-de-normas-tecnicas', label: 'ABNT'},
+	'ieee',
+	'nlm-citation-sequence',
+	'acm-sig-proceedings',
+	'apa',
+	'chicago-author-date',
+	'harvard-cite-them-right',
+	'modern-language-association',
+	'associacao-brasileira-de-normas-tecnicas',
 ];
 
-/**
- * The style of a document that has none chosen: numbered citations, `[1]`,
- * in order of first citation. It also formats references that have no
- * structured data, which the author-date styles cannot.
- */
-export const DEFAULT_STYLE = 'ieee';
-
 export function isCitationStyle(styleId) {
-	return CITATION_STYLES.some((style) => style.id === styleId);
+	return CITATION_STYLES.includes(styleId);
+}
+
+export function getCitationStyleOptions(
+	availableStyles,
+	currentId,
+	savedStyleLabel,
+) {
+	const options = availableStyles.map(({id, label}) => ({value: id, label}));
+	if (currentId && !availableStyles.some(({id}) => id === currentId)) {
+		options.push({
+			value: currentId,
+			label: savedStyleLabel ?? currentId,
+			disabled: true,
+		});
+	}
+	return options;
 }
