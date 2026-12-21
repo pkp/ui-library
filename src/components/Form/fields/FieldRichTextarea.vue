@@ -45,10 +45,11 @@
 			<editor
 				class="pkpFormField__input pkpFormField--richTextarea__input"
 				v-model="currentValue"
+				model-events="change keyup undo redo"
 				ref="editor"
 				:id="controlId"
 				:toolbar="toolbar"
-				:plugins="plugins"
+				:plugins="compiledPlugins"
 				:init="compiledInit"
 				@onFocus="focus"
 				@onBlur="blur"
@@ -89,44 +90,37 @@
 
 <script>
 // Tinymce must be loaded before Vue
-import 'tinymce';
+import 'tinymce/tinymce';
 import 'tinymce/icons/default';
 import 'tinymce/themes/silver';
 import 'tinymce/plugins/code';
 import 'tinymce/plugins/image';
 import 'tinymce/plugins/link';
 import 'tinymce/plugins/lists';
-import 'tinymce/plugins/noneditable';
-import 'tinymce/plugins/paste';
+import 'tinymce/models/dom';
 import Editor from '@tinymce/tinymce-vue';
 import FieldBase from './FieldBase.vue';
 import debounce from 'debounce';
 
 /**
- * Normalize content before it is set in the editor
+ * TinyMCE 6+ has no paste or noneditable plugin (both are in its core), and
+ * does not split the items of a plugins array. The PHP forms and plugins pass
+ * the plugins as a string such as 'paste,link,lists'.
  */
-function normalizeContent(text) {
-	if (typeof text !== 'string') {
-		return text;
+function normalizePlugins(plugins) {
+	if (typeof plugins === 'string') {
+		plugins = plugins.split(/[ ,]+/);
 	}
-	return text
-		.replace(/\uFEFF/g, '')
-		.replace(/(data)-(mce-)/gi, '$1&#45;$2')
-		.replace(/mce:protected /g, 'mce&#58;protected ')
-		.replace(/s(?=rcdoc)/gi, (s) => '&#' + s.charCodeAt(0) + ';');
-}
-
-function normalizeIncomingContent(editor) {
-	editor.on('BeforeSetContent', (e) => {
-		if (
-			typeof e.content !== 'string' ||
-			e.format === 'raw' ||
-			(e.selection && !e.paste)
-		) {
-			return;
-		}
-		e.content = normalizeContent(e.content);
-	});
+	if (!Array.isArray(plugins)) {
+		return [];
+	}
+	return plugins.filter(
+		(plugin) =>
+			typeof plugin === 'string' &&
+			plugin !== '' &&
+			plugin !== 'paste' &&
+			plugin !== 'noneditable'
+	);
 }
 
 export default {
@@ -145,7 +139,7 @@ export default {
 		},
 		// @see https://www.tiny.cloud/docs/configure/integration-and-setup/#plugins
 		plugins: {
-			type: String,
+			type: [String, Array],
 			required: true,
 		},
 		size: {
@@ -208,6 +202,15 @@ export default {
 		},
 
 		/**
+		 * The plugins prop, as a list TinyMCE 6+ can load
+		 *
+		 * @return {Array}
+		 */
+		compiledPlugins() {
+			return normalizePlugins(this.plugins);
+		},
+
+		/**
 		 * TinyMce init properties
 		 *
 		 * @see https://www.tinymce.com/docs/configure/
@@ -215,19 +218,34 @@ export default {
 		 */
 		compiledInit() {
 			var self = this;
-			var urlConverterCallback = function (url) {
+			var urlConverterCallback = function (url, node, onSave, name) {
 				// removes script_host from smarty variables
 				const smartyVariable = /\{\$(\w*)\}/.exec(url);
 				if (smartyVariable) {
 					url = smartyVariable[0];
 				} else {
-					this.settings.urlconverter_callback = false; // eslint-disable-line
-					url = this.convertURL(url);
-					this.settings.urlconverter_callback = urlConverterCallback; // eslint-disable-line
+					// Any other URL gets TinyMCE's own conversion, with this callback
+					// unset while it runs (TinyMCE 6+ has no editor.settings)
+					this.options.unset('urlconverter_callback');
+					try {
+						url = this.convertURL(url, name, node);
+					} finally {
+						this.options.set('urlconverter_callback', urlConverterCallback);
+					}
 				}
 				return url;
 			};
+			// TinyMCE 6+ no longer cleans pasted Word and Google Docs markup
+			let externalPlugins = {};
+			if ($.pkp?.plugins?.generic?.tinymceplugin) {
+				externalPlugins.pkpPasteFromWord =
+					$.pkp.app.baseUrl +
+					'/plugins/generic/tinymce/plugins/pkpPasteFromWord/plugin.js';
+			}
 			return {
+				license_key: 'gpl',
+				sandbox_iframes: false,
+				external_plugins: externalPlugins,
 				skin_url: this.$root.tinyMCE.skinUrl,
 				content_css: $.pkp.app.tinyMceContentCSS,
 				paste_data_images: true,
@@ -241,42 +259,39 @@ export default {
 				entity_encoding: 'raw',
 				browser_spellcheck: true,
 				contextmenu: false,
+				// Keep column widths on the cells, as TinyMCE 5 did (6+ defaults to <colgroup>)
+				table_use_colgroups: false,
 				// See: https://www.tiny.cloud/docs/general-configuration-guide/upload-images/#rollingyourimagehandler
-				images_upload_handler(blobInfo, success, failure) {
-					const data = new FormData();
-					data.append('file', blobInfo.blob(), blobInfo.filename());
-					$.ajax({
-						method: 'POST',
-						url: self.uploadUrl,
-						data: data,
-						processData: false,
-						contentType: false,
-						headers: {
-							'X-Csrf-Token': pkp.currentUser.csrfToken,
-						},
-						success(r) {
-							success(r.url);
-						},
-						error(r) {
-							failure(r.responseJSON.errorMessage);
-						},
+				images_upload_handler(blobInfo, progress) {
+					return new Promise((resolve, reject) => {
+						const data = new FormData();
+						data.append('file', blobInfo.blob(), blobInfo.filename());
+						$.ajax({
+							method: 'POST',
+							url: self.uploadUrl,
+							data: data,
+							processData: false,
+							contentType: false,
+							headers: {
+								'X-Csrf-Token': pkp.currentUser.csrfToken,
+							},
+							success(r) {
+								resolve(r.url);
+							},
+							error(r) {
+								reject(r.responseJSON.errorMessage);
+							},
+						});
 					});
 				},
 				init_instance_callback: (editor) => {
 					// The inline toolbar only appears after the field has been focused.
 					// This mimics the focus event, without actually changing the user's
 					// focus.
-					editor.fire('focus');
-					editor.fire('blur');
+					editor.dispatch('focus');
+					editor.dispatch('blur');
 				},
 				...this.init,
-				// Run the setup of the init prop as well
-				setup: (editor) => {
-					normalizeIncomingContent(editor);
-					if (this.init.setup) {
-						this.init.setup(editor);
-					}
-				},
 			};
 		},
 		/**
@@ -287,16 +302,6 @@ export default {
 		},
 	},
 	methods: {
-		/**
-		 * Normalize content before it is inserted into the editor
-		 *
-		 * @param {String} text
-		 * @return {String}
-		 */
-		normalizeContent(text) {
-			return normalizeContent(text);
-		},
-
 		/**
 		 * When the input control loses focus
 		 */

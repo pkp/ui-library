@@ -1,6 +1,63 @@
 <script>
 import FieldRichTextarea from './FieldRichTextarea.vue';
 
+/**
+ * Remove the root blocks that TinyMCE wraps around the content
+ * (forced_root_block: 'div'), and nothing else
+ *
+ * TinyMCE 6+ no longer accepts an empty forced_root_block. Only a
+ * <div> without attributes at the top level of the serialized content is
+ * unwrapped; several are joined with a space. If the content is not a list
+ * of such blocks, it is returned unchanged.
+ *
+ * @param {String} html The serialized content
+ * @return {String}
+ */
+function unwrapRootBlocks(html) {
+	if (typeof html !== 'string' || !/<div\b/i.test(html)) {
+		return html;
+	}
+	// Top-level <div>s are the root blocks TinyMCE 6+ adds (forced_root_block).
+	// Unwrap them and keep any top-level text between them (a paste can leave
+	// inline content outside a block). Joined without a separator, as the
+	// TinyMCE 5 field stored them (no root block at all).
+	const tags = /<!--[\s\S]*?-->|<(\/?)div\b([^>]*)>/gi;
+	const parts = [];
+	let depth = 0;
+	let blockStart = 0;
+	let lastEnd = 0;
+	let match;
+	while ((match = tags.exec(html)) !== null) {
+		if (match[0].startsWith('<!--')) {
+			continue;
+		}
+		if (match[1] !== '/') {
+			if (depth === 0) {
+				if (match[2].trim()) {
+					return html;
+				}
+				parts.push(html.slice(lastEnd, match.index));
+				blockStart = match.index + match[0].length;
+			}
+			depth++;
+		} else {
+			if (depth === 0) {
+				return html;
+			}
+			depth--;
+			if (depth === 0) {
+				parts.push(html.slice(blockStart, match.index));
+				lastEnd = match.index + match[0].length;
+			}
+		}
+	}
+	if (depth !== 0) {
+		return html;
+	}
+	parts.push(html.slice(lastEnd));
+	return parts.map((p) => p.replace(/^\s*\n\s*|\s*\n\s*$/g, '')).join('');
+}
+
 export default {
 	name: 'FieldRichText',
 	extends: FieldRichTextarea,
@@ -52,9 +109,10 @@ export default {
 			return {
 				...init,
 				...{
-					// This will not have any impact on TinyMCE 6.0+ ,
+					// TinyMCE 6+ needs a root block: wrap in a <div>, removed again
+					// on PostProcess (see unwrapRootBlocks())
 					// @see https://github.com/tinymce/tinymce/discussions/7342
-					forced_root_block: '',
+					forced_root_block: 'div',
 
 					toolbar_groups: {
 						formatgroup: {
@@ -81,8 +139,6 @@ export default {
 					valid_elements: this.validElements,
 
 					setup: (editor) => {
-						init.setup(editor);
-
 						// Disable new line by preventing enter key
 						editor.on('keyDown', (event) => {
 							if (parseInt(event.keyCode) === 13) {
@@ -90,6 +146,13 @@ export default {
 								event.stopPropagation();
 								return;
 							}
+						});
+
+						editor.on('PostProcess', (event) => {
+							if (event.format === 'text') {
+								return;
+							}
+							event.content = unwrapRootBlocks(event.content);
 						});
 					},
 				},
