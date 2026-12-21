@@ -17,6 +17,12 @@ const printStyles = `
 	table { width: 100%; border-collapse: collapse; }
 	th, td { border: 1px solid #888; padding: 0.4em; }
 	pre { white-space: pre-wrap; }
+	/* Numbered styles such as IEEE put the number and text in separate divs.
+	   Keep them on the same line and avoid splitting an entry across pages. */
+	.body-text-bibliography > div { margin-bottom: 0.5em; break-inside: avoid; overflow-wrap: anywhere; }
+	.body-text-bibliography .csl-left-margin,
+	.body-text-bibliography .csl-right-inline { display: inline; }
+	.body-text-bibliography .csl-left-margin::after { content: ' '; }
 	${bodyTextMathStyles}
 `;
 

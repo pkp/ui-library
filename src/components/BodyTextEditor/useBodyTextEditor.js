@@ -74,6 +74,8 @@ export async function editorDocumentToHTML(doc, bibliography) {
 	}
 	if (bibliography?.entries.length) {
 		const section = document.createElement('section');
+		// Apply PDF bibliography styles only to the generated reference list.
+		section.className = 'body-text-bibliography';
 		const heading = document.createElement('h1');
 		heading.textContent = bibliography.heading;
 		section.append(heading);

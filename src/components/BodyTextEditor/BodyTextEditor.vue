@@ -254,7 +254,11 @@ const props = defineProps({
 	importFile: {type: Object, default: null},
 });
 
-const emit = defineEmits(['import-finished', 'citation-order-saved', 'locales-loaded']);
+const emit = defineEmits([
+	'import-finished',
+	'citation-order-saved',
+	'locales-loaded',
+]);
 
 const {t} = useLocalize();
 const {
@@ -324,6 +328,8 @@ const savedDocumentSerialized = ref('');
 const isDirty = ref(false);
 const isSaving = ref(false);
 const savedCitationStyle = ref(null);
+// A second save can happen before the workflow reloads the publication.
+let savedCitationOrder = null;
 const isSaved = ref(false);
 const saveButtonLabel = computed(() =>
 	isSaved.value ? t('form.saved') : t('common.save'),
@@ -550,6 +556,7 @@ function loadDocument(record, initialDoc) {
  * unchanged `doc` is skipped by the editor's deep-equality check.
  */
 watch(references, async (refs) => {
+	savedCitationOrder = null;
 	const editor = editorRef.value;
 	if (!editor || !currentDocument.value) return;
 	editor.doc = {doc: currentDocument.value, references: refs};
@@ -563,23 +570,15 @@ watch(references, async (refs) => {
 /** --------------------------------
  * Stored body text
  * --------------------------------- */
-/**
- * The body text is stored as `{doc, citationStyle, citationOrder}`: the editor's
- * document, its citation style, and the cited reference IDs in bibliography order.
- * `citationOrder` is omitted when the order is unavailable.
- */
 function parseStoredBodyText(record) {
 	return typeof record.bodyTextContent === 'string'
 		? JSON.parse(record.bodyTextContent)
 		: record.bodyTextContent;
 }
 
-function serializeBodyText(doc, citationOrder) {
-	return serializeDocument({
-		doc,
-		citationStyle: citationStyleId.value,
-		citationOrder,
-	});
+/** Bibliography order is derived from the document and style, not stored in the body text. */
+function serializeBodyText(doc) {
+	return serializeDocument({doc, citationStyle: citationStyleId.value});
 }
 
 function updateDirtyState() {
@@ -690,25 +689,30 @@ async function saveDocument() {
 	return persistDocument(currentDocument.value);
 }
 
+function getChangedCitationOrder() {
+	if (!getCitationFormatter() || isLoadingCitationStyle.value) return;
+
+	// The server keeps uncited references in their existing order. If the
+	// cited ones already come first in the right order, skip the workflow refresh.
+	const order = bibliography.value.map(({id}) => Number(id));
+	const previous =
+		savedCitationOrder ?? references.value.map(({id}) => Number(id));
+	if (order.some((id, index) => id !== previous[index])) {
+		return order;
+	}
+}
+
 async function persistDocument(doc) {
 	if (!doc || isSaving.value) return false;
 	const serialized = serializeBodyText(doc);
-	let citationOrder;
-	if (
-		getCitationFormatter() &&
-		!isLoadingCitationStyle.value &&
-		!hasCitationStyleError.value
-	) {
-		citationOrder = bibliography.value.map(({id}) => id);
-	}
-	const formData = new FormData();
-	formData.append('bodyText', serializeBodyText(doc, citationOrder));
+	const citationOrder = getChangedCitationOrder();
 	const style = citationStyleId.value;
 	const {data, fetch} = useFetch(bodyTextApiUrl, {
 		method: 'PUT',
 		query: {contentLocale: props.locale},
 		body: {
 			doc,
+			citationOrder,
 			citationStyle:
 				style && style !== savedCitationStyle.value ? style : undefined,
 		},
@@ -728,6 +732,7 @@ async function persistDocument(doc) {
 	isSaved.value = true;
 	setTimeout(() => (isSaved.value = false), 1500);
 	if (citationOrder !== undefined) {
+		savedCitationOrder = citationOrder;
 		emit('citation-order-saved');
 	}
 	return true;
@@ -833,12 +838,13 @@ async function getHTML({includeBibliography = false} = {}) {
 	if (isLoadingCitationStyle.value) {
 		throw new Error(t('publication.bodyText.citationStyle.loading'));
 	}
+	// If loading a new citation style fails, export using the last successfully loaded style.
 	const formatter = getCitationFormatter();
-	if (hasCitationStyleError.value || !formatter) {
+	if (!formatter) {
 		throw new Error(t('publication.bodyText.citationStyle.error'));
 	}
 	return editorDocumentToHTML(doc, {
-		heading: t('submission.citations'),
+		heading: bodyTextRecord.value.bibliographyHeading,
 		entries: formatter.bibliography(citations),
 		references: references.value,
 	});

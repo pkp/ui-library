@@ -84,7 +84,11 @@ export function useBodyTextConversion({
 		isExporting.value = true;
 		exportStatus.value = '';
 		try {
-			const html = preparePDFHTML(await getHTML(), document.baseURI);
+			const locale = getLocale();
+			const html = preparePDFHTML(
+				await getHTML({includeBibliography}),
+				document.baseURI,
+			);
 			await saveGalley(
 				new Blob(
 					[
