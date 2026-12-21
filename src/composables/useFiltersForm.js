@@ -1,5 +1,6 @@
 import {ref, computed} from 'vue';
 import {useForm} from './useForm';
+import {formatShortDate} from '@/utils/dateUtils';
 
 /**
  * Check if a field value exists (not empty)
@@ -43,6 +44,67 @@ function createSelected(values, labels) {
 		value,
 		label: labels[i],
 	}));
+}
+
+/**
+ * Limit two date fields by each other, so that the range can not be reversed
+ *
+ * The start can not be after the end, and the end can not be before the start.
+ * The limits are only for display: pass the changes of the form through
+ * restoreDateLimits() before saving them.
+ *
+ * @param {Object} form The filters form
+ * @param {string} startName The name of the field with the first day
+ * @param {string} endName The name of the field with the last day
+ * @returns {Object} A copy of the form with the limited date fields
+ */
+export function limitDateRange(form, startName, endName) {
+	const start = form.fields.find((field) => field.name === startName);
+	const end = form.fields.find((field) => field.name === endName);
+	if (!start || !end) {
+		return form;
+	}
+
+	return {
+		...form,
+		fields: form.fields.map((field) => {
+			if (field === start && end.value) {
+				return {...field, max: end.value};
+			}
+			if (field === end && start.value) {
+				return {...field, min: start.value};
+			}
+			return field;
+		}),
+	};
+}
+
+/**
+ * Keep the date fields of the form in changes made to a form from limitDateRange()
+ *
+ * The date fields of the form get the new values and keep their own limits.
+ * The field objects of the form are kept, because clearing the filters uses them.
+ *
+ * @param {Object} data The changes of the form
+ * @param {Object} form The filters form
+ * @returns {Object} The changes with the date fields of the form
+ */
+export function restoreDateLimits(data, form) {
+	if (!data.fields) {
+		return data;
+	}
+
+	return {
+		...data,
+		fields: data.fields.map((field) => {
+			const formField = form.fields.find((f) => f.name === field.name);
+			if (field.component !== 'field-date' || !formField) {
+				return field;
+			}
+			formField.value = field.value;
+			return formField;
+		}),
+	};
 }
 
 /**
@@ -99,6 +161,15 @@ export function useFiltersForm(_filtersForm) {
 							fieldLabel: field.label,
 							value: fieldValue,
 							label: fieldValue,
+						});
+					}
+				} else if (field.component === 'field-date') {
+					if (fieldValue) {
+						list.push({
+							name: field.name,
+							fieldLabel: field.label,
+							value: fieldValue,
+							label: formatShortDate(fieldValue),
 						});
 					}
 				} else {

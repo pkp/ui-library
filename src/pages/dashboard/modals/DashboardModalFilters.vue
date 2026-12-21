@@ -6,8 +6,11 @@
 		<div class="p-4">
 			<div class="bg-secondary p-4">
 				<PkpForm
-					v-bind="filtersForm"
-					@set="(formId, data) => updateFiltersForm(data)"
+					v-bind="filtersFormWithDateLimits"
+					@set="
+						(formId, data) =>
+							updateFiltersForm(restoreDateLimits(data, filtersForm))
+					"
 				></PkpForm>
 			</div>
 			<div class="border-t border-light">
@@ -27,12 +30,16 @@
 </template>
 
 <script setup>
-import {inject} from 'vue';
+import {computed, inject} from 'vue';
 import SideModalBody from '@/components/Modal/SideModalBody.vue';
 import PkpButton from '@/components/Button/Button.vue';
 import PkpForm from '@/components/Form/Form.vue';
 import {useLocalize} from '@/composables/useLocalize';
-import {useFiltersForm} from '@/composables/useFiltersForm';
+import {
+	useFiltersForm,
+	limitDateRange,
+	restoreDateLimits,
+} from '@/composables/useFiltersForm';
 
 const props = defineProps({
 	filtersFormInitial: {type: Object, required: true},
@@ -48,6 +55,11 @@ const filtersFormCopy = JSON.parse(JSON.stringify(props.filtersFormInitial));
 // handling filtersForm
 const {filtersForm, updateFiltersForm, clearFiltersForm} =
 	useFiltersForm(filtersFormCopy);
+
+// the submitted dates limit each other, so that the range can not be reversed
+const filtersFormWithDateLimits = computed(() =>
+	limitDateRange(filtersForm.value, 'dateSubmittedStart', 'dateSubmittedEnd'),
+);
 
 const closeModal = inject('closeModal');
 
