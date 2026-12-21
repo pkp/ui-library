@@ -48,8 +48,8 @@
 				v-model="editorValue"
 				ref="editor"
 				:id="controlId"
-				:toolbar="toolbar"
-				:plugins="plugins"
+				:toolbar="compiledToolbar"
+				:plugins="compiledPlugins"
 				:init="compiledInit"
 				@onFocus="focus"
 				@onBlur="blur"
@@ -93,23 +93,24 @@ import Editor from '@tinymce/tinymce-vue';
 import debounce from 'debounce';
 
 /**
- * Normalize content before it is set in the editor
+ * TinyMCE 6+ has no paste or noneditable plugin (both are in its core), and
+ * does not split the items of a plugins array. The PHP forms and plugins pass
+ * the plugins as a string such as 'paste,link,lists'.
  */
-function normalizeIncomingContent(editor) {
-	editor.on('BeforeSetContent', e => {
-		if (
-			typeof e.content !== 'string' ||
-			e.format === 'raw' ||
-			(e.selection && !e.paste)
-		) {
-			return;
-		}
-		e.content = e.content
-			.replace(/\uFEFF/g, '')
-			.replace(/(data)-(mce-)/gi, '$1&#45;$2')
-			.replace(/mce:protected /g, 'mce&#58;protected ')
-			.replace(/s(?=rcdoc)/gi, s => '&#' + s.charCodeAt(0) + ';');
-	});
+function normalizePlugins(plugins) {
+	if (typeof plugins === 'string') {
+		plugins = plugins.split(/[ ,]+/);
+	}
+	if (!Array.isArray(plugins)) {
+		return [];
+	}
+	return plugins.filter(
+		plugin =>
+			typeof plugin === 'string' &&
+			plugin !== '' &&
+			plugin !== 'paste' &&
+			plugin !== 'noneditable'
+	);
 }
 
 export default {
@@ -133,7 +134,7 @@ export default {
 		},
 		// @see https://www.tiny.cloud/docs/configure/integration-and-setup/#plugins
 		plugins: {
-			type: String,
+			type: [String, Array],
 			required: true
 		},
 		preparedContent: {
@@ -199,6 +200,31 @@ export default {
 		},
 
 		/**
+		 * The plugins prop, as a list TinyMCE 6+ can load
+		 *
+		 * @return {Array}
+		 */
+		compiledPlugins() {
+			return normalizePlugins(this.plugins);
+		},
+
+		/**
+		 * The toolbar prop, with the prepared content button when there is
+		 * prepared content
+		 *
+		 * TinyMCE 6+ reads the toolbar before the setup runs, so the button
+		 * is added here instead of in setup
+		 *
+		 * @return {String}
+		 */
+		compiledToolbar() {
+			if (Object.keys(this.preparedContentSanitized).length) {
+				return this.toolbar + ' | pkpPreparedContent';
+			}
+			return this.toolbar;
+		},
+
+		/**
 		 * TinyMce init properties
 		 *
 		 * @see https://www.tinymce.com/docs/configure/
@@ -206,20 +232,46 @@ export default {
 		 */
 		compiledInit() {
 			var self = this;
-			var urlConverterCallback = function(url) {
+			var urlConverterCallback = function(url, node, onSave, name) {
 				// removes script_host from smarty variables
 				const smartyVariable = /\{\$(\w*)\}/.exec(url);
 				if (smartyVariable) {
 					url = smartyVariable[0];
 				} else {
-					this.settings.urlconverter_callback = false; // eslint-disable-line
-					url = this.convertURL(url);
-					this.settings.urlconverter_callback = urlConverterCallback; // eslint-disable-line
+					// Any other URL gets TinyMCE's own conversion, with this callback
+					// unset while it runs (TinyMCE 6+ has no editor.settings)
+					this.options.unset('urlconverter_callback');
+					try {
+						url = this.convertURL(url, name, node);
+					} finally {
+						this.options.set('urlconverter_callback', urlConverterCallback);
+					}
 				}
 				return url;
 			};
+			// TinyMCE 6+ no longer cleans pasted Word and Google Docs markup
+			let externalPlugins = {};
+			if (
+				$.pkp &&
+				$.pkp.plugins &&
+				$.pkp.plugins.generic &&
+				$.pkp.plugins.generic.tinymceplugin
+			) {
+				externalPlugins.pkpPasteFromWord =
+					$.pkp.app.baseUrl +
+					'/plugins/generic/tinymce/plugins/pkpPasteFromWord/plugin.js';
+			}
 			return {
+				license_key: 'gpl',
+				skin: 'tinymce-5',
+				sandbox_iframes: false,
+				external_plugins: externalPlugins,
+				contextmenu: false,
+				// Keep column widths on the cells, as TinyMCE 4 did (6+ defaults to <colgroup>)
+				table_use_colgroups: false,
 				inline: true,
+				// Keep the toolbar visible when the field is not focused
+				toolbar_persist: true,
 				paste_data_images: true,
 				relative_urls: false,
 				remove_script_host: false,
@@ -227,26 +279,28 @@ export default {
 				urlconverter_callback: urlConverterCallback,
 				directionality: $.pkp.app.rtlLocales.includes(this.localeKey)
 					? 'rtl'
-					: null,
+					: 'ltr',
 				// See: https://www.tiny.cloud/docs/general-configuration-guide/upload-images/#rollingyourimagehandler
-				images_upload_handler(blobInfo, success, failure) {
-					const data = new FormData();
-					data.append('file', blobInfo.blob(), blobInfo.filename());
-					$.ajax({
-						method: 'POST',
-						url: self.uploadUrl,
-						data: data,
-						processData: false,
-						contentType: false,
-						headers: {
-							'X-Csrf-Token': pkp.currentUser.csrfToken
-						},
-						success(r) {
-							success(r.url);
-						},
-						error(r) {
-							failure(r.responseJSON.errorMessage);
-						}
+				images_upload_handler(blobInfo, progress) {
+					return new Promise((resolve, reject) => {
+						const data = new FormData();
+						data.append('file', blobInfo.blob(), blobInfo.filename());
+						$.ajax({
+							method: 'POST',
+							url: self.uploadUrl,
+							data: data,
+							processData: false,
+							contentType: false,
+							headers: {
+								'X-Csrf-Token': pkp.currentUser.csrfToken
+							},
+							success(r) {
+								resolve(r.url);
+							},
+							error(r) {
+								reject(r.responseJSON.errorMessage);
+							}
+						});
 					});
 				},
 				fixed_toolbar_container: '#' + this.toolbarId,
@@ -254,54 +308,41 @@ export default {
 					// The inline toolbar only appears after the field has been focused.
 					// This mimics the focus event, without actually changing the user's
 					// focus.
-					editor.fire('focus');
-					editor.fire('blur');
+					editor.dispatch('focus');
+					editor.dispatch('blur');
 				},
 				...this.init,
 				// Run the setup of the init prop as well
 				setup(editor) {
-					normalizeIncomingContent(editor);
 					if (self.init.setup) {
 						self.init.setup(editor);
 					}
 					if (Object.keys(self.preparedContentSanitized).length) {
-						editor.addButton('pkpPreparedContent', {
-							icon: 'nonbreaking',
-							type: 'panelbutton',
-							panel: {
-								html() {
-									var markup =
-										'<ul class="pkpFormField--richTextarea__tinymcePanel">';
-									Object.keys(self.preparedContentSanitized).forEach(
-										key =>
-											(markup += `<li>
-													<button data-symbolic="${key}">
-														${self.preparedContentSanitized[key]}
-													</button>
-												</li>`)
-									);
-									return markup + '</ul>';
-								},
-								onclick(e) {
-									if (e.target.tagName !== 'BUTTON') {
-										return;
-									}
-									const key = e.target.dataset.symbolic;
-									if (self.renderPreparedContent) {
-										editor.insertContent(self.preparedContentSanitized[key]);
-									} else {
-										editor.insertContent(
-											self.getPlaceholder(
-												key,
-												self.preparedContentSanitized[key]
-											)
-										);
-									}
-									this.hide();
-								}
+						editor.ui.registry.addMenuButton('pkpPreparedContent', {
+							icon: 'non-breaking',
+							fetch(callback) {
+								callback(
+									Object.keys(self.preparedContentSanitized).map(key => {
+										const value = self.preparedContentSanitized[key];
+										return {
+											type: 'menuitem',
+											// The label is text: decode the entities the value holds
+											text: new DOMParser().parseFromString(
+												'<!DOCTYPE html><body>' + value,
+												'text/html'
+											).body.textContent,
+											onAction() {
+												if (self.renderPreparedContent) {
+													editor.insertContent(value);
+												} else {
+													editor.insertContent(self.getPlaceholder(key, value));
+												}
+											}
+										};
+									})
+								);
 							}
 						});
-						editor.settings.toolbar += ' | pkpPreparedContent';
 					}
 				}
 			};
@@ -459,12 +500,6 @@ export default {
 .pkpFormField--richTextarea__toolbar {
 	border-bottom: @bg-border;
 	min-height: 39px;
-
-	.mce-tinymce {
-		// Tinymce hides the toolbar when focus is not in the field but we want it
-		// to remain visible at all times.
-		display: block !important;
-	}
 }
 
 .pkpFormField--richTextarea__control {
@@ -492,6 +527,7 @@ export default {
 
 	&:focus {
 		box-shadow: none;
+		outline: none;
 	}
 
 	p:first-child {
@@ -530,86 +566,60 @@ export default {
 }
 
 // Override tinymce styles
-// We temporarily wrap these styles in .pkpFormField--richTextarea__input until
-// we have transitioned all of the old tinymce fields out of the system
 .pkpFormField--richTextarea__control {
-	.mce-tinymce {
+	.tox-tinymce-inline {
 		border: none;
 	}
 
-	// Fixes issue where the toolbar is not visible in tinymce controls under
-	// secondary languages, and overrides the toolbar size settings to allow it
-	// to expand/shrink responsively.
-	.mce-tinymce,
-	.mce-container-body,
-	.mce-container {
-		width: auto !important;
-		height: auto !important;
-	}
-	.mce-abs-layout-item {
-		position: static !important;
+	.tox-tinymce-inline .tox-editor-header {
+		border: none;
+		box-shadow: none;
+		padding: 0;
 	}
 
-	.mce-content-body {
-		line-height: @line-sml;
+	.tox .tox-toolbar,
+	.tox .tox-toolbar__overflow,
+	.tox .tox-toolbar__primary {
+		background: transparent;
 	}
 
-	.mce-edit-focus {
-		outline: none;
-	}
-
-	.mce-toolbar .mce-btn-group {
+	.tox .tox-toolbar__group {
 		padding: 0.25rem;
 	}
 
-	.mce-btn-group:not(:first-child) {
-		border-left-color: @bg-border-color;
+	.tox .tox-toolbar__group:not(:last-of-type) {
+		border-right-color: @bg-border-color;
 	}
 
-	.mce-btn-group .mce-btn + .mce-btn {
+	.tox .tox-tbtn + .tox-tbtn {
 		margin-left: 0.25rem;
 	}
 
-	.mce-btn {
+	.tox .tox-tbtn {
 		background: transparent;
 		border-radius: @radius;
 	}
 
-	.mce-btn:hover,
-	.mce-btn:active {
+	.tox .tox-tbtn:hover,
+	.tox .tox-tbtn:active {
 		background: transparent;
-		border-color: @primary;
+		box-shadow: inset 0 0 0 1px @primary;
 	}
 
-	.mce-btn.mce-active,
-	.mce-btn.mce-active:hover,
-	.mce-btn.mce-active:focus,
-	.mce-btn.mce-active:active {
+	.tox .tox-tbtn--enabled,
+	.tox .tox-tbtn--enabled:hover,
+	.tox .tox-tbtn--enabled:focus,
+	.tox .tox-tbtn--enabled:active {
 		background-color: @primary;
+		color: #fff;
+
+		svg {
+			fill: #fff;
+		}
 	}
-}
 
-.mce-popover {
-	.pkpFormField--richTextarea__tinymcePanel {
-		margin: 0;
-		padding: 0;
-		list-style: none;
-
-		li:not(:last-child) {
-			border-bottom: @bg-border;
-		}
-
-		button {
-			padding: 0.5em 0.75em 0.5em 0.5em;
-			border-left: 0.25em solid transparent;
-			font-size: @font-tiny;
-			line-height: @line-tiny;
-
-			&:hover,
-			&:focus {
-				border-left-color: @primary;
-			}
-		}
+	.mce-content-body {
+		line-height: @line-sml;
 	}
 }
 </style>
