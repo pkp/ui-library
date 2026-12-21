@@ -39,8 +39,11 @@ function getPermissions({
 	roles,
 	recommendOnly = false,
 	canChangeMetadata = true,
+	isPublicationLoaded = true,
 }) {
+	const publication = {id: 1, canCurrentUserChangeMetadata: canChangeMetadata};
 	const submission = ref({
+		publications: [publication],
 		stages: [1, 3, 4, 5].map((id) => ({
 			id,
 			isActiveStage: id === 5,
@@ -48,9 +51,7 @@ function getPermissions({
 			currentUserCanRecommendOnly: recommendOnly,
 		})),
 	});
-	const selectedPublication = ref({
-		canCurrentUserChangeMetadata: canChangeMetadata,
-	});
+	const selectedPublication = ref(isPublicationLoaded ? publication : null);
 
 	return useWorkflowPermissions({submission, selectedPublication}).permissions
 		.value;
@@ -70,9 +71,24 @@ describe('useWorkflowPermissions', () => {
 			expect(getPermissions({roles: [ROLE.SUB_EDITOR]}).canPublish).toBe(true);
 		});
 
-		test('an editor who may not edit the publication can still publish', () => {
+		test('an editor who may not edit the publication can not publish', () => {
 			expect(
 				getPermissions({roles: [ROLE.SUB_EDITOR], canChangeMetadata: false})
+					.canPublish,
+			).toBe(false);
+		});
+
+		test('a manager or administrator can publish whatever their assignment allows', () => {
+			[ROLE.MANAGER, ROLE.SITE_ADMIN].forEach((role) => {
+				expect(
+					getPermissions({roles: [role], canChangeMetadata: false}).canPublish,
+				).toBe(true);
+			});
+		});
+
+		test('an editor can still publish while another version is loading', () => {
+			expect(
+				getPermissions({roles: [ROLE.SUB_EDITOR], isPublicationLoaded: false})
 					.canPublish,
 			).toBe(true);
 		});
@@ -94,23 +110,21 @@ describe('useWorkflowPermissions', () => {
 	});
 
 	describe('canChangeSubmissionLanguage', () => {
-		test('follows the permission to edit the publication', () => {
+		test('a manager can change the language', () => {
+			expect(
+				getPermissions({roles: [ROLE.MANAGER], canChangeMetadata: false})
+					.canChangeSubmissionLanguage,
+			).toBe(true);
+		});
+
+		test('an editor can when they may edit the publication', () => {
 			expect(
 				getPermissions({roles: [ROLE.SUB_EDITOR]}).canChangeSubmissionLanguage,
 			).toBe(true);
 			expect(
-				getPermissions({roles: [ROLE.MANAGER]}).canChangeSubmissionLanguage,
-			).toBe(true);
-		});
-
-		test('is not given by the permission to publish alone', () => {
-			const permissions = getPermissions({
-				roles: [ROLE.SUB_EDITOR],
-				canChangeMetadata: false,
-			});
-
-			expect(permissions.canPublish).toBe(true);
-			expect(permissions.canChangeSubmissionLanguage).toBe(false);
+				getPermissions({roles: [ROLE.SUB_EDITOR], canChangeMetadata: false})
+					.canChangeSubmissionLanguage,
+			).toBe(false);
 		});
 	});
 });

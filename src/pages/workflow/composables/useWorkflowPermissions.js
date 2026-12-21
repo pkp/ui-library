@@ -8,7 +8,7 @@ function hasIntersection(arr1, arr2) {
 }
 
 export function useWorkflowPermissions({submission, selectedPublication}) {
-	const {getActiveStage, getStageById} = useSubmission();
+	const {getActiveStage, getLatestPublication, getStageById} = useSubmission();
 
 	const permissions = computed(() => {
 		// View title, metadata, etc.
@@ -63,17 +63,24 @@ export function useWorkflowPermissions({submission, selectedPublication}) {
 			) {
 				canAccessProduction = true;
 			}
-			// Managers and administrators publish, and so does an editor assigned
-			// to the submission (section editor, guest editor, series editor,
-			// moderator), unless the assignment is "recommend only". This is the
-			// rule the publish, unpublish and version endpoints authorize.
+			// Managers and administrators may publish, unpublish and create versions.
+			// An editor assigned to the submission (section editor, guest editor,
+			// series editor, moderator) may when they are allowed to edit the
+			// publication, unless the assignment is "recommend only". The server
+			// applies the same rule, in PublicationPublishPolicy. The permission is read
+			// from the submission, which stays loaded while another version is selected.
+			const isManager = hasIntersection(
+				productionStage.currentUserAssignedRoles,
+				[pkp.const.ROLE_ID_SITE_ADMIN, pkp.const.ROLE_ID_MANAGER],
+			);
+			const isEditorWhoCanEdit =
+				productionStage.currentUserAssignedRoles.includes(
+					pkp.const.ROLE_ID_SUB_EDITOR,
+				) &&
+				getLatestPublication(submission.value)?.canCurrentUserChangeMetadata;
 			if (
 				!productionStage.currentUserCanRecommendOnly &&
-				hasIntersection(productionStage.currentUserAssignedRoles, [
-					pkp.const.ROLE_ID_SITE_ADMIN,
-					pkp.const.ROLE_ID_MANAGER,
-					pkp.const.ROLE_ID_SUB_EDITOR,
-				])
+				(isManager || isEditorWhoCanEdit)
 			) {
 				canPublish = true;
 			}
@@ -89,9 +96,7 @@ export function useWorkflowPermissions({submission, selectedPublication}) {
 			canAccessEditorialHistory = true;
 		}
 
-		// Changing the language is a change to the publication, and the server
-		// refuses it to a user who may not edit the publication
-		if (canEditPublication) {
+		if (canPublish || canEditPublication) {
 			canChangeSubmissionLanguage = true;
 		}
 

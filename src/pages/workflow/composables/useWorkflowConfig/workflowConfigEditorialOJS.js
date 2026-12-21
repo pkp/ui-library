@@ -234,19 +234,28 @@ export const WorkflowConfig = {
 			return items;
 		},
 
-		getActionItems: ({submission, selectedStageId, selectedReviewRound}) => {
+		getActionItems: ({
+			submission,
+			selectedStageId,
+			selectedReviewRound,
+			permissions,
+		}) => {
 			let items = [];
 
 			const publicationId = getLatestPublication(submission)?.id;
-			items.push({
-				component: 'WorkflowActionButton',
-				props: {
-					label: t('editor.submission.schedulePublication'),
-					isPrimary: true,
-					action: 'navigateToMenu',
-					actionArgs: `publication_${publicationId}_titleAbstract`,
+			addItemIf(
+				items,
+				{
+					component: 'WorkflowActionButton',
+					props: {
+						label: t('editor.submission.schedulePublication'),
+						isPrimary: true,
+						action: 'navigateToMenu',
+						actionArgs: `publication_${publicationId}_titleAbstract`,
+					},
 				},
-			});
+				permissions.canPublish,
+			);
 			addItemIf(
 				items,
 				{
@@ -707,19 +716,28 @@ export const WorkflowConfig = {
 			return items;
 		},
 
-		getActionItems: ({submission, selectedStageId, selectedReviewRound}) => {
+		getActionItems: ({
+			submission,
+			selectedStageId,
+			selectedReviewRound,
+			permissions,
+		}) => {
 			const items = [];
 			const publicationId = getLatestPublication(submission)?.id;
 
-			items.push({
-				component: 'WorkflowActionButton',
-				props: {
-					label: t('editor.submission.schedulePublication'),
-					isPrimary: true,
-					action: 'navigateToMenu',
-					actionArgs: `publication_${publicationId}_titleAbstract`,
+			addItemIf(
+				items,
+				{
+					component: 'WorkflowActionButton',
+					props: {
+						label: t('editor.submission.schedulePublication'),
+						isPrimary: true,
+						action: 'navigateToMenu',
+						actionArgs: `publication_${publicationId}_titleAbstract`,
+					},
 				},
-			});
+				permissions.canPublish,
+			);
 
 			addItemIf(
 				items,
