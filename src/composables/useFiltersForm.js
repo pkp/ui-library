@@ -1,5 +1,6 @@
 import {ref, computed} from 'vue';
 import {useForm} from './useForm';
+import {formatShortDate} from '@/utils/dateUtils';
 
 /**
  * Check if a field value exists (not empty)
@@ -99,6 +100,15 @@ export function useFiltersForm(_filtersForm) {
 							fieldLabel: field.label,
 							value: fieldValue,
 							label: fieldValue,
+						});
+					}
+				} else if (field.component === 'field-date') {
+					if (fieldValue) {
+						list.push({
+							name: field.name,
+							fieldLabel: field.label,
+							value: fieldValue,
+							label: formatShortDate(fieldValue),
 						});
 					}
 				} else {
