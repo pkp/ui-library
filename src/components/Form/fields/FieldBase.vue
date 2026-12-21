@@ -185,7 +185,7 @@ export default {
 			if (this.tooltip) {
 				ids.push(this.describedByTooltipId);
 			}
-			if (this.error) {
+			if (this.errors?.length) {
 				ids.push(this.describedByErrorId);
 			}
 			if (this.isMultilingual) {
