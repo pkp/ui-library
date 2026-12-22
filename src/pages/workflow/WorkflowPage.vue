@@ -52,7 +52,7 @@
 			:hide-controls="workflowStore.isFocusedContent"
 		>
 			<template #menu>
-				<nav>
+				<nav ref="nav" class="sticky top-0 flex flex-none" :style="{maxHeight}">
 					<SideMenu
 						v-bind="workflowStore.sideMenuProps"
 						width-variant="compact"
@@ -149,6 +149,8 @@
 </template>
 
 <script setup>
+import {computed, nextTick, onMounted, ref, watch} from 'vue';
+import {useElementSize} from '@vueuse/core';
 import {storeToRefs} from 'pinia';
 import SideMenu from '@/components/SideMenu/SideMenu.vue';
 import SideModalBody from '@/components/Modal/SideModalBody.vue';
@@ -165,6 +167,31 @@ const workflowStore = useWorkflowStore();
 const progressStore = useProgressStore();
 
 const {submission, selectedPublication} = storeToRefs(workflowStore);
+
+const nav = ref(null);
+const scrollContainer = ref(null);
+const navInset = ref(0);
+
+onMounted(() => {
+	scrollContainer.value = nav.value?.closest('.pkp-modal-scroll-container');
+	// The nav is sticky, so its offsetTop changes as you scroll. Use the parent's offset instead.
+	navInset.value = nav.value?.parentElement.offsetTop ?? 0;
+});
+
+const {height: scrollContainerHeight} = useElementSize(scrollContainer);
+
+const maxHeight = computed(() =>
+	scrollContainerHeight.value
+		? `${Math.floor(scrollContainerHeight.value) - navInset.value}px`
+		: null,
+);
+
+// Each section should open at the top, rather than keeping the previous scroll position.
+// The watch fires before the new section renders, so use nextTick.
+watch(
+	() => workflowStore.sideMenuProps.activeItemKey,
+	() => nextTick(() => scrollContainer.value?.scrollTo({top: 0})),
+);
 
 /**
  * The identity of a configured item: its place, its component and its
