@@ -62,11 +62,8 @@ describe('useWorkflowPermissions', () => {
 			expect(getPermissions({roles: [ROLE.MANAGER]}).canPublish).toBe(true);
 		});
 
-		test('a site administrator can publish only with a manager role', () => {
-			expect(getPermissions({roles: [ROLE.SITE_ADMIN]}).canPublish).toBe(false);
-			expect(
-				getPermissions({roles: [ROLE.MANAGER, ROLE.SITE_ADMIN]}).canPublish,
-			).toBe(true);
+		test('a site administrator can publish', () => {
+			expect(getPermissions({roles: [ROLE.SITE_ADMIN]}).canPublish).toBe(true);
 		});
 
 		test('an editor assigned to the submission can publish', () => {

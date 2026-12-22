@@ -63,15 +63,15 @@ export function useWorkflowPermissions({submission, selectedPublication}) {
 			) {
 				canAccessProduction = true;
 			}
-			// Managers, and editors assigned to the submission (section editor, guest
-			// editor, series editor, moderator), may publish, unpublish and create
-			// versions when they are allowed to edit the publication, unless the
-			// assignment is "recommend only". A site administrator needs a manager
-			// role in the context.
+			// Administrators, managers, and editors assigned to the submission (section
+			// editor, guest editor, series editor, moderator), may publish, unpublish
+			// and create versions when they are allowed to edit the publication, unless
+			// the assignment is "recommend only".
 			if (
 				canEditPublication &&
 				!productionStage.currentUserCanRecommendOnly &&
 				hasIntersection(productionStage.currentUserAssignedRoles, [
+					pkp.const.ROLE_ID_SITE_ADMIN,
 					pkp.const.ROLE_ID_MANAGER,
 					pkp.const.ROLE_ID_SUB_EDITOR,
 				])
