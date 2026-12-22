@@ -108,18 +108,9 @@ import debounce from 'debounce';
  * the plugins as a string such as 'paste,link,lists'.
  */
 function normalizePlugins(plugins) {
-	if (typeof plugins === 'string') {
-		plugins = plugins.split(/[ ,]+/);
-	}
-	if (!Array.isArray(plugins)) {
-		return [];
-	}
-	return plugins.filter(
-		(plugin) =>
-			typeof plugin === 'string' &&
-			plugin !== '' &&
-			plugin !== 'paste' &&
-			plugin !== 'noneditable'
+	const list = typeof plugins === 'string' ? plugins.split(/[ ,]+/) : plugins;
+	return list.filter(
+		(plugin) => plugin && !['paste', 'noneditable'].includes(plugin)
 	);
 }
 
