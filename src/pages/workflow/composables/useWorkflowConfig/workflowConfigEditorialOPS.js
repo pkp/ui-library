@@ -114,7 +114,12 @@ export const WorkflowConfig = {
 			return items;
 		},
 
-		getActionItems: ({submission, selectedStageId, selectedReviewRound}) => {
+		getActionItems: ({
+			submission,
+			selectedStageId,
+			selectedReviewRound,
+			permissions,
+		}) => {
 			const items = [];
 			const publicationId = getLatestPublication(submission)?.id;
 
@@ -129,8 +134,9 @@ export const WorkflowConfig = {
 						actionArgs: `publication_${publicationId}_titleAbstract`,
 					},
 				},
-				getActiveStage(submission).id ===
-					pkp.const.WORKFLOW_STAGE_ID_PRODUCTION,
+				permissions.canPublish &&
+					getActiveStage(submission).id ===
+						pkp.const.WORKFLOW_STAGE_ID_PRODUCTION,
 			);
 
 			addItemIf(
