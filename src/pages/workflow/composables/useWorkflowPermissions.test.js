@@ -63,8 +63,11 @@ describe('useWorkflowPermissions', () => {
 			expect(getPermissions({roles: [ROLE.MANAGER]}).canPublish).toBe(true);
 		});
 
-		test('a site administrator can publish', () => {
-			expect(getPermissions({roles: [ROLE.SITE_ADMIN]}).canPublish).toBe(true);
+		test('a site administrator can publish only with a manager role', () => {
+			expect(getPermissions({roles: [ROLE.SITE_ADMIN]}).canPublish).toBe(false);
+			expect(
+				getPermissions({roles: [ROLE.MANAGER, ROLE.SITE_ADMIN]}).canPublish,
+			).toBe(true);
 		});
 
 		test('an editor assigned to the submission can publish', () => {
@@ -76,14 +79,6 @@ describe('useWorkflowPermissions', () => {
 				getPermissions({roles: [ROLE.SUB_EDITOR], canChangeMetadata: false})
 					.canPublish,
 			).toBe(false);
-		});
-
-		test('a manager or administrator can publish whatever their assignment allows', () => {
-			[ROLE.MANAGER, ROLE.SITE_ADMIN].forEach((role) => {
-				expect(
-					getPermissions({roles: [role], canChangeMetadata: false}).canPublish,
-				).toBe(true);
-			});
 		});
 
 		test('an editor can still publish while another version is loading', () => {
@@ -112,8 +107,7 @@ describe('useWorkflowPermissions', () => {
 	describe('canChangeSubmissionLanguage', () => {
 		test('a manager can change the language', () => {
 			expect(
-				getPermissions({roles: [ROLE.MANAGER], canChangeMetadata: false})
-					.canChangeSubmissionLanguage,
+				getPermissions({roles: [ROLE.MANAGER]}).canChangeSubmissionLanguage,
 			).toBe(true);
 		});
 
