@@ -74,11 +74,19 @@ export function useWorkflowPermissions({submission, selectedPublication}) {
 			) {
 				canAccessProduction = true;
 			}
+			// Administrators, managers, and editors assigned to the submission (section
+			// editor, guest editor, series editor, moderator), may publish, unpublish
+			// and create versions when they are allowed to edit the publication, unless
+			// the assignment is "recommend only".
+			// canEditPublication does not fit here: it is false for an editor who is also
+			// the author, once a version is published.
 			if (
+				submission.value.canCurrentUserChangeMetadata &&
 				!productionStage.currentUserCanRecommendOnly &&
 				hasIntersection(productionStage.currentUserAssignedRoles, [
 					pkp.const.ROLE_ID_SITE_ADMIN,
 					pkp.const.ROLE_ID_MANAGER,
+					pkp.const.ROLE_ID_SUB_EDITOR,
 				])
 			) {
 				canPublish = true;

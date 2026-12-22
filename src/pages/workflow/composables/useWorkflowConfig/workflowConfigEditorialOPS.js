@@ -89,7 +89,12 @@ export const WorkflowConfig = {
 			return items;
 		},
 
-		getActionItems: ({submission, selectedStageId, selectedReviewRound}) => {
+		getActionItems: ({
+			submission,
+			selectedStageId,
+			selectedReviewRound,
+			permissions,
+		}) => {
 			const items = [];
 
 			addItemIf(
@@ -103,8 +108,9 @@ export const WorkflowConfig = {
 						actionArgs: 'publication_titleAbstract',
 					},
 				},
-				getActiveStage(submission).id ===
-					pkp.const.WORKFLOW_STAGE_ID_PRODUCTION,
+				permissions.canPublish &&
+					getActiveStage(submission).id ===
+						pkp.const.WORKFLOW_STAGE_ID_PRODUCTION,
 			);
 
 			addItemIf(
