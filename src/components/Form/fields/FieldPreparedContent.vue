@@ -103,6 +103,13 @@ export default {
 				});
 				parent = parent.extends ? parent.extends : null;
 			}
+
+			// TinyMCE 6+ reads the toolbar before the setup runs, so the insert
+			// button is added here instead of in setup
+			if (this.preparedContent.length && typeof props.toolbar === 'string') {
+				props.toolbar += ' | pkpInsert';
+			}
+
 			return props;
 		},
 
@@ -137,7 +144,6 @@ export default {
 							self.$modal.show(self.preparedContentId);
 						},
 					});
-					editor.settings.toolbar += ' | pkpInsert';
 				}
 			};
 			return {
@@ -169,10 +175,7 @@ export default {
 			this.$emit('change', name, prop, newVal, localeKey);
 		},
 		insert(text) {
-			const textarea = this.$refs.textarea;
-			textarea.$refs.editor.editor.insertContent(
-				textarea.normalizeContent(text)
-			);
+			this.$refs.textarea.$refs.editor.editor.insertContent(text);
 			this.$modal.hide(this.preparedContentId);
 		},
 		resetFocus() {

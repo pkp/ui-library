@@ -213,7 +213,7 @@
 					:formId="id"
 					plugins="link"
 					size="large"
-					toolbar="bold italic superscript subscript | link"
+					:toolbar="bodyToolbar"
 					:value="body"
 					:preparedContent="compiledVariables"
 					:insertLabel="insertLabel"
@@ -527,6 +527,21 @@ export default {
 		},
 
 		/**
+		 * toolbar prop to pass to the rich text field component for the
+		 * message body
+		 *
+		 * TinyMCE 6+ reads the toolbar before the setup runs, so the attach
+		 * files button is added here instead of in setup
+		 */
+		bodyToolbar() {
+			let toolbar = 'bold italic superscript subscript | link';
+			if (this.attachers.length) {
+				toolbar += ' | pkpAttachFiles';
+			}
+			return toolbar;
+		},
+
+		/**
 		 * init prop to pass to the the rich text field
 		 * component for the message body
 		 */
@@ -544,7 +559,6 @@ export default {
 							self.$modal.show(self.fileAttacherModalId);
 						},
 					});
-					editor.settings.toolbar += ' | pkpAttachFiles';
 				},
 			};
 		},
