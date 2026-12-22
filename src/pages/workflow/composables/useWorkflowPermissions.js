@@ -8,7 +8,7 @@ function hasIntersection(arr1, arr2) {
 }
 
 export function useWorkflowPermissions({submission, selectedPublication}) {
-	const {getActiveStage, getLatestPublication, getStageById} = useSubmission();
+	const {getActiveStage, getStageById} = useSubmission();
 
 	const permissions = computed(() => {
 		// View title, metadata, etc.
@@ -68,13 +68,8 @@ export function useWorkflowPermissions({submission, selectedPublication}) {
 			// versions when they are allowed to edit the publication, unless the
 			// assignment is "recommend only". A site administrator needs a manager
 			// role in the context.
-			// The permission is read from the submission, which stays loaded while
-			// another version is selected.
-			const canEditLatestPublication = getLatestPublication(
-				submission.value,
-			)?.canCurrentUserChangeMetadata;
 			if (
-				canEditLatestPublication &&
+				canEditPublication &&
 				!productionStage.currentUserCanRecommendOnly &&
 				hasIntersection(productionStage.currentUserAssignedRoles, [
 					pkp.const.ROLE_ID_MANAGER,

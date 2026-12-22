@@ -39,11 +39,8 @@ function getPermissions({
 	roles,
 	recommendOnly = false,
 	canChangeMetadata = true,
-	isPublicationLoaded = true,
 }) {
-	const publication = {id: 1, canCurrentUserChangeMetadata: canChangeMetadata};
 	const submission = ref({
-		publications: [publication],
 		stages: [1, 3, 4, 5].map((id) => ({
 			id,
 			isActiveStage: id === 5,
@@ -51,7 +48,9 @@ function getPermissions({
 			currentUserCanRecommendOnly: recommendOnly,
 		})),
 	});
-	const selectedPublication = ref(isPublicationLoaded ? publication : null);
+	const selectedPublication = ref({
+		canCurrentUserChangeMetadata: canChangeMetadata,
+	});
 
 	return useWorkflowPermissions({submission, selectedPublication}).permissions
 		.value;
@@ -79,13 +78,6 @@ describe('useWorkflowPermissions', () => {
 				getPermissions({roles: [ROLE.SUB_EDITOR], canChangeMetadata: false})
 					.canPublish,
 			).toBe(false);
-		});
-
-		test('an editor can still publish while another version is loading', () => {
-			expect(
-				getPermissions({roles: [ROLE.SUB_EDITOR], isPublicationLoaded: false})
-					.canPublish,
-			).toBe(true);
 		});
 
 		test('a "recommend only" editor can not publish', () => {
