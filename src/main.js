@@ -1,13 +1,14 @@
 // Tinymce must be loaded before Vue
-import 'tinymce';
-import 'tinymce/themes/modern/theme';
+import 'tinymce/tinymce';
+import 'tinymce/icons/default';
+import 'tinymce/themes/silver';
+import 'tinymce/models/dom';
 import 'tinymce/plugins/code';
 import 'tinymce/plugins/image';
 import 'tinymce/plugins/link';
 import 'tinymce/plugins/lists';
-import 'tinymce/plugins/noneditable';
-import 'tinymce/plugins/paste';
-import 'tinymce/skins/lightgray/skin.min.css';
+import 'tinymce/skins/ui/tinymce-5/skin.js';
+import 'tinymce/skins/ui/tinymce-5/content.inline.js';
 import Vue from 'vue';
 import App from './App.vue';
 import router from './router';
