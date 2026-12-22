@@ -22,6 +22,8 @@ const {ROLE} = vi.hoisted(() => {
 			WORKFLOW_STAGE_ID_EXTERNAL_REVIEW: 3,
 			WORKFLOW_STAGE_ID_EDITING: 4,
 			WORKFLOW_STAGE_ID_PRODUCTION: 5,
+			STATUS_PUBLISHED: 3,
+			STATUS_SCHEDULED: 5,
 		},
 		localeKeys: {},
 	};
@@ -39,10 +41,11 @@ function getPermissions({
 	roles,
 	recommendOnly = false,
 	canChangeMetadata = true,
+	publications = [],
 }) {
 	const submission = ref({
 		canCurrentUserChangeMetadata: canChangeMetadata,
-		publications: [],
+		publications,
 		stages: [1, 3, 4, 5].map((id) => ({
 			id,
 			isActiveStage: id === 5,
@@ -62,8 +65,11 @@ describe('useWorkflowPermissions', () => {
 			expect(getPermissions({roles: [ROLE.MANAGER]}).canPublish).toBe(true);
 		});
 
-		test('a site administrator can publish', () => {
-			expect(getPermissions({roles: [ROLE.SITE_ADMIN]}).canPublish).toBe(true);
+		test('a site administrator can publish only with a manager role', () => {
+			expect(getPermissions({roles: [ROLE.SITE_ADMIN]}).canPublish).toBe(false);
+			expect(
+				getPermissions({roles: [ROLE.MANAGER, ROLE.SITE_ADMIN]}).canPublish,
+			).toBe(true);
 		});
 
 		test('an editor assigned to the submission can publish', () => {
@@ -77,12 +83,13 @@ describe('useWorkflowPermissions', () => {
 			).toBe(false);
 		});
 
-		test('a manager or administrator can publish whatever their assignment allows', () => {
-			[ROLE.MANAGER, ROLE.SITE_ADMIN].forEach((role) => {
-				expect(
-					getPermissions({roles: [role], canChangeMetadata: false}).canPublish,
-				).toBe(true);
-			});
+		test('a manager who is also the author can publish after a version is published', () => {
+			expect(
+				getPermissions({
+					roles: [ROLE.MANAGER, ROLE.AUTHOR],
+					publications: [{id: 1, status: pkp.const.STATUS_PUBLISHED}],
+				}).canPublish,
+			).toBe(true);
 		});
 
 		test('a "recommend only" editor can not publish', () => {
@@ -104,8 +111,7 @@ describe('useWorkflowPermissions', () => {
 	describe('canChangeSubmissionLanguage', () => {
 		test('a manager can change the language', () => {
 			expect(
-				getPermissions({roles: [ROLE.MANAGER], canChangeMetadata: false})
-					.canChangeSubmissionLanguage,
+				getPermissions({roles: [ROLE.MANAGER]}).canChangeSubmissionLanguage,
 			).toBe(true);
 		});
 
