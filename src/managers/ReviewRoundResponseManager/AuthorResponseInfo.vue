@@ -4,7 +4,9 @@
 			:group-id="headerId"
 			:label="authorResponse.submittedByUser.fullName"
 		/>
-		<p class="text-lg-normal text-secondary">{{ description }}</p>
+		<p v-if="description" class="text-lg-normal text-secondary">
+			{{ description }}
+		</p>
 		<Notification v-if="latestActivity.date" class="mt-6">
 			<div class="flex flex-wrap items-baseline gap-x-1 text-lg-normal">
 				<h2 class="text-lg-bold">
@@ -27,6 +29,7 @@ import Notification from '@/components/Notification/Notification.vue';
 const props = defineProps({
 	authorResponse: {type: Object, required: true},
 	inDisplayMode: {type: Boolean, default: false},
+	canManage: {type: Boolean, default: false},
 });
 
 const {formatShortDateTime} = useDate();
@@ -45,7 +48,10 @@ const latestActivity = computed(() =>
 			},
 );
 
-const description = props.inDisplayMode
-	? t('submission.reviewRound.authorResponse.readConfirmation')
-	: t('submission.reviewRound.authorResponse.modify.description');
+// Both strings ask the reader to act on the response, so they are for editors only
+const description = !props.canManage
+	? null
+	: props.inDisplayMode
+		? t('submission.reviewRound.authorResponse.readConfirmation')
+		: t('submission.reviewRound.authorResponse.modify.description');
 </script>
