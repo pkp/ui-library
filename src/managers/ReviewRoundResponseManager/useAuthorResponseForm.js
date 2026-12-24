@@ -9,6 +9,7 @@ import {useModal} from '@/composables/useModal';
 import {useFormChanged} from '@/composables/useFormChanged';
 import {
 	canManageAuthorResponse,
+	canViewAuthorResponseStatus,
 	isAuthorResponsePublic,
 } from './useAuthorResponse';
 
@@ -59,6 +60,10 @@ export function useAuthorResponseForm(
 	);
 
 	const isEditor = computed(() => canManageAuthorResponse(submission, stageId));
+
+	const canViewStatus = computed(() =>
+		canViewAuthorResponseStatus(submission, stageId),
+	);
 
 	const canUserSubmitForm = computed(() => {
 		const hasFormData = hasFormResponseValue.value && hasFormAuthorsValue.value;
@@ -112,14 +117,18 @@ export function useAuthorResponseForm(
 			'responseInfo',
 			{
 				component: AuthorResponseInfo,
-				componentProps: {authorResponse, inDisplayMode},
+				componentProps: {
+					authorResponse,
+					inDisplayMode,
+					canManage: isEditor.value,
+				},
 				groupId: 'responseInfo',
 			},
 			{override},
 		);
 	}
 
-	if (reviewRound.authorResponse && isEditor.value) {
+	if (reviewRound.authorResponse && canViewStatus.value) {
 		addGroup('responseInfo');
 		addInfoComponent(reviewRound.authorResponse);
 	}
@@ -161,7 +170,7 @@ export function useAuthorResponseForm(
 	}
 
 	function setAuthorResponseValues(authorResponse) {
-		if (isEditor.value) {
+		if (canViewStatus.value) {
 			addInfoComponent(authorResponse, {override: true});
 		}
 		if (inDisplayMode) {

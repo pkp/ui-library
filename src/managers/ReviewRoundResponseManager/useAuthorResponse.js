@@ -14,6 +14,17 @@ export function canManageAuthorResponse(submission, stageId) {
 	]);
 }
 
+export function canViewAuthorResponseStatus(submission, stageId) {
+	const {hasCurrentUserAtLeastOneAssignedRoleInStage} = useCurrentUser();
+
+	return hasCurrentUserAtLeastOneAssignedRoleInStage(submission, stageId, [
+		pkp.const.ROLE_ID_SITE_ADMIN,
+		pkp.const.ROLE_ID_MANAGER,
+		pkp.const.ROLE_ID_SUB_EDITOR,
+		pkp.const.ROLE_ID_ASSISTANT,
+	]);
+}
+
 // A completed response to publicly visible reviews, which belongs on the article page once the version is published
 export function isAuthorResponsePublic(authorResponse) {
 	return !!authorResponse?.isPublic && !!authorResponse?.dateConfirmed;
