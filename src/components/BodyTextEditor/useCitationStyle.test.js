@@ -5,6 +5,7 @@ import {getCitationStyleOptions} from './citationStyles.js';
 import {
 	createCitationStyleFeature,
 	decodeReferenceIds,
+	getDocumentCitationOrder,
 	getSelectedCitation,
 } from './useCitationStyle.js';
 
@@ -63,6 +64,19 @@ function citationsOf(state) {
 }
 
 const textsOf = (state) => citationsOf(state).map((item) => item.text);
+
+describe('saved citation order', () => {
+	it('uses first appearances even when a style sorts the names in a group', () => {
+		const doc = createState(
+			paragraph(citation(['42', '17'], '(Adams, 2020; Zhang, 2021)')),
+			paragraph(
+				citation(['42'], '(Zhang, 2021)'),
+				citation(['8'], 'see Lee', {citationMode: 'custom'}),
+			),
+		).doc;
+		expect(getDocumentCitationOrder(doc.toJSON())).toEqual(['42', '17', '8']);
+	});
+});
 
 describe('citation style feature', () => {
 	it('gives an inserted citation its number', () => {

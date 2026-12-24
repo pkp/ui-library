@@ -6,6 +6,7 @@ import {
 	resolveCslLocale,
 } from './citationFormatters.js';
 import {isCitationStyle} from './citationStyles.js';
+import {walkNodes} from './documentImportUtils.js';
 import {
 	loadCiteProc,
 	loadCslLocaleIndex,
@@ -321,6 +322,16 @@ export function getCitationList(doc) {
 		return false;
 	});
 	return list;
+}
+
+/** Read the first appearance of each reference from the document JSON, ignoring formatted labels. */
+export function getDocumentCitationOrder(doc) {
+	const ids = new Set();
+	walkNodes(doc, (node) => {
+		if (node.type !== 'citation') return;
+		for (const id of decodeReferenceIds(node.attrs?.source)) ids.add(id);
+	});
+	return [...ids];
 }
 
 /**

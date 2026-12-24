@@ -79,7 +79,7 @@ export async function mapWithConcurrency(items, limit, fn) {
 /**
  * Depth-first walk over a ProseMirror JSON node tree.
  */
-function walkNodes(node, visit) {
+export function walkNodes(node, visit) {
 	if (!node || typeof node !== 'object') return;
 	visit(node);
 	if (Array.isArray(node.content)) {

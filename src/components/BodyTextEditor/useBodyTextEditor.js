@@ -30,7 +30,7 @@ function getInitialDocument(doc) {
 }
 
 /** Serialize the live document using its configured schema, not the editor UI DOM. */
-export async function editorDocumentToHTML(doc, bibliography) {
+export async function editorDocumentToHTML(doc, bibliography, citationStyle) {
 	if (!doc) return '';
 	const container = document.createElement('div');
 	container.appendChild(
@@ -38,6 +38,12 @@ export async function editorDocumentToHTML(doc, bibliography) {
 			document,
 		}),
 	);
+	// SciFlow defaults to APA even when the document uses another style.
+	if (citationStyle) {
+		for (const citation of container.querySelectorAll('cite[data-source]')) {
+			citation.setAttribute('data-style', citationStyle);
+		}
+	}
 	// Render any MathJax equations in the serialized HTML.
 	const equations = container.querySelectorAll('math[data-tex]');
 	if (equations.length) {
