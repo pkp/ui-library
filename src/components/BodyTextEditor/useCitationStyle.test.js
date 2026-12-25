@@ -1,7 +1,11 @@
 import {describe, it, expect} from 'vitest';
 import {EditorState, NodeSelection, TextSelection} from 'prosemirror-state';
 import {manuscript as schema} from '@sciflow/pandoc-ast';
-import {getCitationStyleOptions} from './citationStyles.js';
+import {
+	getCitationStyleOptions,
+	getCitationStyleToSave,
+	getInitialCitationStyle,
+} from './citationStyles.js';
 import {
 	createCitationStyleFeature,
 	decodeReferenceIds,
@@ -10,6 +14,30 @@ import {
 } from './useCitationStyle.js';
 
 const source = (...ids) => encodeURI(JSON.stringify(ids.map((id) => ({id}))));
+
+describe('citation style fallback', () => {
+	it('uses IEEE without saving it when no enabled style is supported', () => {
+		const style = getInitialCitationStyle([], null);
+		expect(style).toBe('ieee');
+		expect(getCitationStyleOptions([], style, 'IEEE (fallback)')).toEqual([
+			{value: 'ieee', label: 'IEEE (fallback)', disabled: true},
+		]);
+		expect(getCitationStyleToSave([], style, null)).toBeUndefined();
+	});
+
+	it('keeps a supported saved style ahead of the fallback', () => {
+		expect(getInitialCitationStyle([], 'apa')).toBe('apa');
+		expect(getCitationStyleToSave([], 'apa', 'apa')).toBeUndefined();
+	});
+
+	it.each(['apa', 'ieee'])('saves %s when the journal enables it', (id) => {
+		const enabled = [{id, label: id.toUpperCase()}];
+		const style = getInitialCitationStyle(enabled, null);
+		expect(style).toBe(id);
+		expect(getCitationStyleToSave(enabled, style, null)).toBe(id);
+		expect(getCitationStyleToSave(enabled, style, id)).toBeUndefined();
+	});
+});
 
 it('keeps a saved style visible when the journal no longer offers it', () => {
 	const enabled = [{id: 'apa', label: 'Localized APA title'}];

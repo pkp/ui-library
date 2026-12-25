@@ -200,7 +200,12 @@ import {
 	createCitationStyleFeature,
 	getSelectedCitation,
 } from './useCitationStyle.js';
-import {getCitationStyleOptions, isCitationStyle} from './citationStyles.js';
+import {
+	getCitationStyleOptions,
+	getCitationStyleToSave,
+	getInitialCitationStyle,
+	isCitationStyle,
+} from './citationStyles.js';
 import {loadCiteProc} from './citationStyleLoader.js';
 
 const {
@@ -313,7 +318,7 @@ const citationStyleOptions = computed(() =>
 		citationStyleId.value,
 		citationStyleId.value === savedCitationStyle.value
 			? bodyTextRecord.value?.savedCitationStyleLabel
-			: undefined,
+			: t('publication.bodyText.citationStyle.fallback'),
 	),
 );
 // Fetch the citation processor while the editor's own data is loading. A
@@ -471,9 +476,10 @@ onMounted(async () => {
 	// checked once, in that style.
 	savedCitationStyle.value = stored?.citationStyle ?? null;
 	await restoreCitationStyle(
-		isCitationStyle(savedCitationStyle.value)
-			? savedCitationStyle.value
-			: availableCitationStyles.value[0]?.id,
+		getInitialCitationStyle(
+			availableCitationStyles.value,
+			savedCitationStyle.value,
+		),
 	);
 	if (!editorRef.value) return;
 	if (stored?.doc !== undefined) {
@@ -744,15 +750,18 @@ async function persistDocument() {
 	const serialized = serializeBodyText(doc);
 	const documentOrder = getDocumentCitationOrder(doc);
 	const citationOrder = getChangedCitationOrder(documentOrder);
-	const style = citationStyleId.value;
+	const citationStyle = getCitationStyleToSave(
+		availableCitationStyles.value,
+		citationStyleId.value,
+		savedCitationStyle.value,
+	);
 	const {data, fetch} = useFetch(bodyTextApiUrl, {
 		method: 'PUT',
 		query: {contentLocale: props.locale},
 		body: {
 			doc,
 			citationOrder,
-			citationStyle:
-				style && style !== savedCitationStyle.value ? style : undefined,
+			citationStyle,
 		},
 	});
 	await fetch();
@@ -761,7 +770,7 @@ async function persistDocument() {
 	bodyTextFile.value = data.value;
 	savedDocumentSerialized.value = serialized;
 	savedDocumentOrder = documentOrder;
-	savedCitationStyle.value = style;
+	if (citationStyle) savedCitationStyle.value = citationStyle;
 	updateDirtyState();
 	isSaved.value = true;
 	setTimeout(() => (isSaved.value = false), 1500);
