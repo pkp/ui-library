@@ -108,7 +108,9 @@
 								:model-value="citationStyleId"
 								:options="citationStyleOptions"
 								:disabled="
-									isLoadingCitationStyle || !availableCitationStyles.length
+									isSaving ||
+									isLoadingCitationStyle ||
+									!availableCitationStyles.length
 								"
 								@update:model-value="changeCitationStyle"
 							/>
@@ -193,10 +195,17 @@ import {useDocumentImport} from './useDocumentImport.js';
 import BodyTextSelectedCitation from './BodyTextSelectedCitation.vue';
 import {
 	useCitationStyle,
+	getCitationList,
+	getDocumentCitationOrder,
 	createCitationStyleFeature,
 	getSelectedCitation,
 } from './useCitationStyle.js';
-import {getCitationStyleOptions, isCitationStyle} from './citationStyles.js';
+import {
+	getCitationStyleOptions,
+	getCitationStyleToSave,
+	getInitialCitationStyle,
+	isCitationStyle,
+} from './citationStyles.js';
 import {loadCiteProc} from './citationStyleLoader.js';
 
 const {
@@ -253,7 +262,11 @@ const props = defineProps({
 	importFile: {type: Object, default: null},
 });
 
-const emit = defineEmits(['import-finished', 'locales-loaded']);
+const emit = defineEmits([
+	'import-finished',
+	'citation-order-saved',
+	'locales-loaded',
+]);
 
 const {t} = useLocalize();
 const {
@@ -305,7 +318,7 @@ const citationStyleOptions = computed(() =>
 		citationStyleId.value,
 		citationStyleId.value === savedCitationStyle.value
 			? bodyTextRecord.value?.savedCitationStyleLabel
-			: undefined,
+			: t('publication.bodyText.citationStyle.fallback'),
 	),
 );
 // Fetch the citation processor while the editor's own data is loading. A
@@ -321,8 +334,13 @@ const canInsertCitation = ref(false);
 const currentDocument = ref(null);
 const savedDocumentSerialized = ref('');
 const isDirty = ref(false);
-const isSaving = ref(false);
+const pendingSave = ref(null);
+const isSaving = computed(() => pendingSave.value !== null);
 const savedCitationStyle = ref(null);
+// Each translation can cite references in a different order.
+let savedDocumentOrder = [];
+// A second save can happen before the workflow reloads the publication.
+let savedPublicationOrder = null;
 const isSaved = ref(false);
 const saveButtonLabel = computed(() =>
 	isSaved.value ? t('form.saved') : t('common.save'),
@@ -458,9 +476,10 @@ onMounted(async () => {
 	// checked once, in that style.
 	savedCitationStyle.value = stored?.citationStyle ?? null;
 	await restoreCitationStyle(
-		isCitationStyle(savedCitationStyle.value)
-			? savedCitationStyle.value
-			: availableCitationStyles.value[0]?.id,
+		getInitialCitationStyle(
+			availableCitationStyles.value,
+			savedCitationStyle.value,
+		),
 	);
 	if (!editorRef.value) return;
 	if (stored?.doc !== undefined) {
@@ -537,6 +556,7 @@ function loadDocument(record, initialDoc) {
 	};
 	currentDocument.value = initialDoc;
 	savedDocumentSerialized.value = serializeBodyText(initialDoc);
+	savedDocumentOrder = getDocumentCitationOrder(initialDoc);
 	isDirty.value = false;
 	bodyTextFile.value = record;
 	queueMicrotask(() => syncReferenceListHighlight());
@@ -549,6 +569,7 @@ function loadDocument(record, initialDoc) {
  * unchanged `doc` is skipped by the editor's deep-equality check.
  */
 watch(references, async (refs) => {
+	savedPublicationOrder = null;
 	const editor = editorRef.value;
 	if (!editor || !currentDocument.value) return;
 	editor.doc = {doc: currentDocument.value, references: refs};
@@ -562,16 +583,13 @@ watch(references, async (refs) => {
 /** --------------------------------
  * Stored body text
  * --------------------------------- */
-/**
- * The body text is stored as `{doc, citationStyle}`: the editor's document
- * and what is kept along with it.
- */
 function parseStoredBodyText(record) {
 	return typeof record.bodyTextContent === 'string'
 		? JSON.parse(record.bodyTextContent)
 		: record.bodyTextContent;
 }
 
+/** Bibliography order is derived from the document and style, not stored in the body text. */
 function serializeBodyText(doc) {
 	return serializeDocument({doc, citationStyle: citationStyleId.value});
 }
@@ -584,13 +602,20 @@ function updateDirtyState() {
 /** --------------------------------
  * Citation style
  * --------------------------------- */
+let pendingCitationStyleChange = null;
+
 /**
  * The style dropdown: rewrite the citations and the reference list. The
  * style is saved with the document, so choosing another one is a change to
  * save, also when there is no citation to rewrite.
  */
 async function changeCitationStyle(styleId) {
-	await setCitationStyle(styleId);
+	pendingCitationStyleChange = setCitationStyle(styleId);
+	try {
+		await pendingCitationStyleChange;
+	} finally {
+		pendingCitationStyleChange = null;
+	}
 	updateDirtyState();
 	syncSelectedCitation();
 }
@@ -678,39 +703,81 @@ function citeReference(referenceId) {
 /** --------------------------------
  * Persistence
  * --------------------------------- */
-/** Save button handler. Kept argument-free so the click event is not
- *  mistaken for a document. */
-async function saveDocument() {
-	return persistDocument(currentDocument.value);
+/**
+ * If a save is already in progress, wait for it to finish instead of
+ * starting another one. This also applies while waiting for a citation
+ * style to load.
+ */
+function saveDocument() {
+	if (!pendingSave.value) {
+		pendingSave.value = persistDocument().finally(() => {
+			pendingSave.value = null;
+		});
+	}
+	return pendingSave.value;
 }
 
-async function persistDocument(doc) {
-	if (!doc || isSaving.value) return false;
+/** Only update the shared order when the in-text citations have changed. */
+function getChangedCitationOrder(documentOrder) {
+	if (
+		documentOrder.length === savedDocumentOrder.length &&
+		documentOrder.every((id, index) => id === savedDocumentOrder[index])
+	) {
+		return;
+	}
+
+	// Skip missing references. The backend keeps uncited references last.
+	const ids = new Set(references.value.map(({id}) => id));
+	const order = documentOrder.filter((id) => ids.has(id)).map(Number);
+	const previous = savedPublicationOrder ?? [...ids].map(Number);
+	if (order.some((id, index) => id !== previous[index])) {
+		return order;
+	}
+}
+
+/**
+ * Save the current document and any changes to the citation style
+ * and reference order. Refresh the publication data if the reference
+ * order has changed.
+ *
+ * @returns {Promise<boolean>} Whether the document was saved successfully.
+ */
+async function persistDocument() {
+	// Save the style together with its in-text labels. If loading fails, keep the previous style.
+	if (pendingCitationStyleChange) await pendingCitationStyleChange;
+	const doc = currentDocument.value;
+	if (!doc) return false;
 	const serialized = serializeBodyText(doc);
-	const style = citationStyleId.value;
+	const documentOrder = getDocumentCitationOrder(doc);
+	const citationOrder = getChangedCitationOrder(documentOrder);
+	const citationStyle = getCitationStyleToSave(
+		availableCitationStyles.value,
+		citationStyleId.value,
+		savedCitationStyle.value,
+	);
 	const {data, fetch} = useFetch(bodyTextApiUrl, {
 		method: 'PUT',
 		query: {contentLocale: props.locale},
 		body: {
 			doc,
-			citationStyle:
-				style && style !== savedCitationStyle.value ? style : undefined,
+			citationOrder,
+			citationStyle,
 		},
 	});
-	isSaving.value = true;
-	try {
-		await fetch();
-	} finally {
-		isSaving.value = false;
-	}
+	await fetch();
 	if (!data.value) return false;
 
 	bodyTextFile.value = data.value;
 	savedDocumentSerialized.value = serialized;
-	savedCitationStyle.value = style;
+	savedDocumentOrder = documentOrder;
+	if (citationStyle) savedCitationStyle.value = citationStyle;
 	updateDirtyState();
 	isSaved.value = true;
 	setTimeout(() => (isSaved.value = false), 1500);
+	if (citationOrder !== undefined) {
+		savedPublicationOrder = citationOrder;
+		emit('citation-order-saved');
+	}
 	return true;
 }
 
@@ -718,20 +785,10 @@ async function persistDocument(doc) {
  * Dependent files (figure images) hang off the body-text submission file,
  * so it has to exist before the first upload. Resolves to its id, saving
  * the current document first when the publication has no body text yet.
- * Memoised so parallel uploads share one save.
  */
-let ensureBodyTextFilePromise = null;
-
-function ensureBodyTextFile() {
-	if (bodyTextFile.value?.id) return Promise.resolve(bodyTextFile.value.id);
-	if (!ensureBodyTextFilePromise) {
-		ensureBodyTextFilePromise = persistDocument(currentDocument.value)
-			.then(() => bodyTextFile.value?.id ?? null)
-			.finally(() => {
-				ensureBodyTextFilePromise = null;
-			});
-	}
-	return ensureBodyTextFilePromise;
+async function ensureBodyTextFile() {
+	if (!bodyTextFile.value?.id) await saveDocument();
+	return bodyTextFile.value?.id ?? null;
 }
 
 const {uploadFile} = useDependentFileUpload({
@@ -804,11 +861,30 @@ function applyImportedDocument(doc, uploadedFiles) {
 }
 
 /** Serialize the live document, including edits that have not been saved. */
-async function getHTML() {
+async function getHTML({includeBibliography = false} = {}) {
 	const editor = editorRef.value;
 	const doc = editor?.document ?? editor?.editorView?.state?.doc;
 	if (!doc) throw new Error(t('common.error'));
-	return editorDocumentToHTML(doc);
+	const bibliography = includeBibliography ? getBibliography(doc) : undefined;
+	return editorDocumentToHTML(doc, bibliography, citationStyleId.value);
+}
+
+function getBibliography(doc) {
+	const citations = getCitationList(doc);
+	if (!citations.length) return;
+	if (isLoadingCitationStyle.value) {
+		throw new Error(t('publication.bodyText.citationStyle.loading'));
+	}
+	// If loading a new citation style fails, export using the last successfully loaded style.
+	const formatter = getCitationFormatter();
+	if (!formatter) {
+		throw new Error(t('publication.bodyText.citationStyle.error'));
+	}
+	return {
+		heading: bodyTextRecord.value.bibliographyHeading,
+		entries: formatter.bibliography(citations),
+		references: references.value,
+	};
 }
 
 defineExpose({isDirty, isSaving, getHTML, exitFullscreen, saveDocument});

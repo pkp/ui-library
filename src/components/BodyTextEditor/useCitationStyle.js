@@ -6,6 +6,7 @@ import {
 	resolveCslLocale,
 } from './citationFormatters.js';
 import {isCitationStyle} from './citationStyles.js';
+import {walkNodes} from './documentImportUtils.js';
 import {
 	loadCiteProc,
 	loadCslLocaleIndex,
@@ -82,10 +83,9 @@ export function useCitationStyle(editorRef, {references, locale}) {
 			const locales = await loadCslLocales(
 				neededCslLocales(CSL, style, lang, localeIndex),
 			);
-			cslSource = {CSL, style, lang, locales};
+			// Keep the current citation style if applying the new one fails.
+			applyFormatter({CSL, style, lang, locales});
 			styleId.value = newStyleId;
-			formatter = buildCslFormatter();
-			applyFormatter();
 			return true;
 		} catch (error) {
 			console.error('[body text] Citation style failed to load', error);
@@ -109,20 +109,30 @@ export function useCitationStyle(editorRef, {references, locale}) {
 
 	/** Call when the publication's references changed. */
 	function updateReferences() {
-		if (!cslSource) return;
-		formatter = buildCslFormatter();
-		applyFormatter();
-	}
-
-	/** The formatter of the style in use, for the references as they are now. */
-	function buildCslFormatter() {
-		return createCslFormatter({...cslSource, references: references.value});
+		if (cslSource) applyFormatter(cslSource);
 	}
 
 	/** Rewrite the citations of the open document and its reference list. */
-	function applyFormatter() {
-		relabelDocument();
-		updateBibliography();
+	function applyFormatter(source) {
+		// Generate the bibliography before updating in-text citations so that
+		// a formatting error leaves the current citations and bibliography unchanged.
+		const next = createCslFormatter({...source, references: references.value});
+		const doc = editorRef.value?.document;
+		const entries = doc ? next.bibliography(getCitationList(doc)) : [];
+
+		// The editor asks for the active formatter while it applies the edit.
+		const previous = formatter;
+		const previousEntries = bibliography.value;
+		formatter = next;
+		try {
+			relabelDocument();
+		} catch (error) {
+			formatter = previous;
+			bibliography.value = previousEntries;
+			throw error;
+		}
+		cslSource = source;
+		bibliography.value = entries;
 	}
 
 	/**
@@ -304,7 +314,7 @@ function describeCitation(doc, node, position) {
  * The citations of a document in document order, each as the reference ids
  * it cites. Custom citations are included: they cite their references too.
  */
-function getCitationList(doc) {
+export function getCitationList(doc) {
 	const list = [];
 	doc.descendants((node) => {
 		if (node.type.name !== 'citation') return true;
@@ -312,6 +322,16 @@ function getCitationList(doc) {
 		return false;
 	});
 	return list;
+}
+
+/** Read the first appearance of each reference from the document JSON, ignoring formatted labels. */
+export function getDocumentCitationOrder(doc) {
+	const ids = new Set();
+	walkNodes(doc, (node) => {
+		if (node.type !== 'citation') return;
+		for (const id of decodeReferenceIds(node.attrs?.source)) ids.add(id);
+	});
+	return [...ids];
 }
 
 /**

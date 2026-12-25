@@ -7,15 +7,22 @@ const textColor = '#475569';
 const printStyles = `
 	@page { size: A4; margin: 20mm; @bottom-center { content: counter(page); } }
 	body { font-family: Arial, Helvetica, sans-serif; font-size: 10pt; line-height: 1.6; color: ${textColor}; }
-	h1, h2, h3, h4, h5, h6 { break-after: avoid; line-height: 1.2; }
-	h1 { margin: 0 0 1em; font-size: 14pt; text-align: center; color: #0f172a; }
-	h2, h3, h4, h5, h6 { margin: 1.8em 0 0.8em; font-size: 11pt; color: #1e293b; }
+	h1, h2, h3, h4, h5, h6 { margin: 1.8em 0 0.8em; break-after: avoid; line-height: 1.2; }
+	body > h1:first-child, .preview-paper > h1:first-child { margin-top: 0; }
+	h1 { font-size: 14pt; text-align: center; color: #0f172a; }
+	h2, h3, h4, h5, h6 { font-size: 11pt; color: #1e293b; }
 	p { orphans: 3; widows: 3; }
 	img, svg { max-width: 100%; height: auto; }
 	figure { margin: 1em 0; break-inside: avoid; }
 	table { width: 100%; border-collapse: collapse; }
 	th, td { border: 1px solid #888; padding: 0.4em; }
 	pre { white-space: pre-wrap; }
+	/* Numbered styles such as IEEE put the number and text in separate divs.
+	   Keep them on the same line and avoid splitting an entry across pages. */
+	.body-text-bibliography > div { margin-bottom: 0.5em; break-inside: avoid; overflow-wrap: anywhere; }
+	.body-text-bibliography .csl-left-margin,
+	.body-text-bibliography .csl-right-inline { display: inline; }
+	.body-text-bibliography .csl-left-margin::after { content: ' '; }
 	${bodyTextMathStyles}
 `;
 

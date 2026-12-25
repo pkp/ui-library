@@ -1,6 +1,7 @@
 import {useUrl} from '@/composables/useUrl';
 import {manuscript} from '@sciflow/pandoc-ast';
 import {DOMSerializer} from 'prosemirror-model';
+import DOMPurify from 'dompurify';
 
 /**
  * Editor-side helpers for the body-text editor: MathJax bootstrap, OJS
@@ -29,7 +30,7 @@ function getInitialDocument(doc) {
 }
 
 /** Serialize the live document using its configured schema, not the editor UI DOM. */
-export async function editorDocumentToHTML(doc) {
+export async function editorDocumentToHTML(doc, bibliography, citationStyle) {
 	if (!doc) return '';
 	const container = document.createElement('div');
 	container.appendChild(
@@ -37,6 +38,12 @@ export async function editorDocumentToHTML(doc) {
 			document,
 		}),
 	);
+	// SciFlow defaults to APA even when the document uses another style.
+	if (citationStyle) {
+		for (const citation of container.querySelectorAll('cite[data-source]')) {
+			citation.setAttribute('data-style', citationStyle);
+		}
+	}
 	// Render any MathJax equations in the serialized HTML.
 	const equations = container.querySelectorAll('math[data-tex]');
 	if (equations.length) {
@@ -70,6 +77,27 @@ export async function editorDocumentToHTML(doc) {
 			wrapper.appendChild(svg);
 			equation.replaceWith(wrapper);
 		}
+	}
+	if (bibliography?.entries.length) {
+		const section = document.createElement('section');
+		// Apply PDF bibliography styles only to the generated reference list.
+		section.className = 'body-text-bibliography';
+		const heading = document.createElement('h1');
+		heading.textContent = bibliography.heading;
+		section.append(heading);
+		const rawById = new Map(
+			bibliography.references.map(({id, rawReference}) => [id, rawReference]),
+		);
+		for (const {id, html, label} of bibliography.entries) {
+			const entry = document.createElement('div');
+			if (html) {
+				entry.append(DOMPurify.sanitize(html, {RETURN_DOM_FRAGMENT: true}));
+			} else {
+				entry.textContent = [label, rawById.get(id)].filter(Boolean).join(' ');
+			}
+			section.append(entry);
+		}
+		container.append(section);
 	}
 	return container.innerHTML;
 }

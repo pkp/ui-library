@@ -10,6 +10,7 @@
 			:import-file="importFile"
 			@locales-loaded="contentLocales = $event"
 			@import-finished="clearImportParams"
+			@citation-order-saved="workflowStore.triggerDataChange()"
 		>
 			<template #content-language>
 				<BodyTextLocaleSwitcher
@@ -30,7 +31,7 @@
 							name: 'exportHTML',
 							label: t('publication.bodyText.exportToHTML'),
 							disabled: !canConvert || isExporting,
-							actionFn: exportHTML,
+							actionFn: () => exportHTML(),
 						},
 						{
 							name: 'previewPDF',
@@ -132,7 +133,7 @@ const {
 } = useBodyTextConversion({
 	submissionId: props.submission.id,
 	publicationId: props.publication.id,
-	getHTML: () => editorRef.value.getHTML(),
+	getHTML: (options) => editorRef.value.getHTML(options),
 	getLocale: () => activeLocale.value,
 	onGalleySaved: () => workflowStore.triggerDataChange(),
 });
