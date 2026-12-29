@@ -296,12 +296,16 @@ function removeUserGroup(userGroup, index) {
 
 	const isOwnRole = store.invitationPayload.userId === getCurrentUserId();
 
-	if (
-		isLastRole &&
-		(isOwnRole || readerUserGroupIds.value.includes(userGroup.id))
+	const isUpcomingRole = new Date(userGroup.dateStart) > new Date();
+
+	if (isLastRole &&
+		(isOwnRole ||
+			isUpcomingRole ||
+			readerUserGroupIds.value.includes(userGroup.id))
 	) {
 		// The last role falls back to Reader, so a last Reader role can't be removed.
 		// Users can't remove their own last role, to not lock themselves out.
+		// A role that has not started yet can't be ended.
 		openDialog({
 			name: 'oneRoleRemain',
 			title: t('invitation.role.removeRole.button'),
