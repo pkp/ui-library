@@ -174,6 +174,7 @@ import FieldSelect from '@/components/Form/fields/FieldSelect.vue';
 import PkpButton from '@/components/Button/Button.vue';
 import FieldText from '@/components/Form/fields/FieldText.vue';
 import {useUserInvitationPageStore} from './UserInvitationPageStore';
+import {useCurrentUser} from '@/composables/useCurrentUser';
 import {useDate} from '@/composables/useDate';
 import {useModal} from '@/composables/useModal';
 import {useUrl} from '@/composables/useUrl';
@@ -188,10 +189,17 @@ const props = defineProps({
 const {localize} = useLocalize();
 const {t} = useLocalize();
 const {formatShortDate} = useDate();
+const {getCurrentUserId} = useCurrentUser();
 
 const reviewerUserGroupIds = computed(() =>
 	props.userGroups
 		.filter((userGroup) => userGroup.roleId === pkp.const.ROLE_ID_REVIEWER)
+		.map((userGroup) => userGroup.userGroupId),
+);
+
+const readerUserGroupIds = computed(() =>
+	props.userGroups
+		.filter((userGroup) => userGroup.roleId === pkp.const.ROLE_ID_READER)
 		.map((userGroup) => userGroup.userGroupId),
 );
 
@@ -284,8 +292,20 @@ const {openDialog} = useModal();
  * @param index Number
  */
 function removeUserGroup(userGroup, index) {
-	if (numberOfActiveRoles.value <= 1) {
-		// user must have atleast one role
+	const isLastRole = numberOfActiveRoles.value <= 1;
+
+	const isOwnRole = store.invitationPayload.userId === getCurrentUserId();
+
+	const isUpcomingRole = new Date(userGroup.dateStart) > new Date();
+
+	if (isLastRole &&
+		(isOwnRole ||
+			isUpcomingRole ||
+			readerUserGroupIds.value.includes(userGroup.id))
+	) {
+		// The last role falls back to Reader, so a last Reader role can't be removed.
+		// Users can't remove their own last role, to not lock themselves out.
+		// A role that has not started yet can't be ended.
 		openDialog({
 			name: 'oneRoleRemain',
 			title: t('invitation.role.removeRole.button'),
@@ -304,7 +324,9 @@ function removeUserGroup(userGroup, index) {
 		openDialog({
 			name: 'removeRole',
 			title: t('invitation.role.removeRole.button'),
-			message: t('user.removeRole.message'),
+			message: isLastRole
+				? t('user.removeRole.lastRoleMessage')
+				: t('user.removeRole.message'),
 			actions: [
 				{
 					label: t('invitation.role.removeRole.button'),
@@ -367,11 +389,12 @@ function updateWithSelectedUserGroups(roleOptions) {
 }
 
 /**
- * count number of active roles
+ * count number of active roles, including those that end later
  */
 const numberOfActiveRoles = computed(() => {
 	return store.invitationPayload.currentUserGroups.filter(
-		(userGroup) => userGroup.dateEnd === null,
+		(userGroup) =>
+			!userGroup.dateEnd || new Date(userGroup.dateEnd) > new Date(),
 	).length;
 });
 
