@@ -887,6 +887,8 @@ window.pkp = {
 		'user.profile.editProfile': 'Edit Profile',
 		'user.removeRole.message':
 			"Are you sure you want to permanently remove this role? This action will revoke the user's access to all information and permissions associated with this role.",
+		'user.removeRole.lastRoleMessage':
+			'Are you sure you want to remove this role? The user will lose access and permissions associated with it. As this is their only role, they will be assigned the default Reader role instead.',
 		'user.removeRole.roleRemainMessage':
 			'You cannot remove the role. At least one role must be assigned to the user.',
 		'user.role.reviewer': 'Reviewer',
