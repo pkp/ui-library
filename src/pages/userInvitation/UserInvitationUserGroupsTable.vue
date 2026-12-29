@@ -389,11 +389,12 @@ function updateWithSelectedUserGroups(roleOptions) {
 }
 
 /**
- * count number of active roles
+ * count number of active roles, including those that end later
  */
 const numberOfActiveRoles = computed(() => {
 	return store.invitationPayload.currentUserGroups.filter(
-		(userGroup) => userGroup.dateEnd === null,
+		(userGroup) =>
+			!userGroup.dateEnd || new Date(userGroup.dateEnd) > new Date(),
 	).length;
 });
 
