@@ -195,7 +195,11 @@ const actionLinkStyle = [
 function getSupportedLocalesList() {
 	return Object.entries(getSupportedLocales() || {}).map(([key, value]) => {
 		const {pageUrl} = useUrl(`user/setLocale/${key}`);
-		return {key, value, href: pageUrl.value + '?source=' + document.URL};
+		return {
+			key,
+			value,
+			href: pageUrl.value + '?source=' + encodeURIComponent(document.URL),
+		};
 	});
 }
 
