@@ -34,7 +34,7 @@
 			<FormDisplayItemBasic
 				heading-element="h2"
 				:heading="t('common.startDate')"
-				:value="workItem?.dateStarted"
+				:value="formatShortDate(workItem?.dateStarted)"
 			/>
 		</div>
 	</div>
@@ -43,10 +43,13 @@
 <script setup>
 import {ref, watch, computed, onMounted, nextTick} from 'vue';
 import {t} from '@/utils/i18n';
+import {useDate} from '@/composables/useDate';
 import {useDiscussionManagerStore} from './discussionManagerStore';
 
 import FormDisplayItemBasic from '@/components/Form/display/FormDisplayItemBasic.vue';
 import FormGroupHeader from '@/components/Form/FormGroupHeader.vue';
+
+const {formatShortDate} = useDate();
 
 const props = defineProps({
 	/** The groupId to use from FormGroup component */

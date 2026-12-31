@@ -8,6 +8,7 @@ import ListItem from '@/components/List/ListItem.vue';
 import Modal from '@/components/Modal/Modal.vue';
 import Tooltip from '@/components/Tooltip/Tooltip.vue';
 import debounce from 'debounce';
+import {useDate} from '@/composables/useDate';
 import {useModal} from '@/composables/useModal';
 import PublicationsDownloadReportModal from '@/pages/statsPublications/PublicationsDownloadReportModal.vue';
 
@@ -152,7 +153,7 @@ export default {
 			};
 
 			if (type != 'timeline') {
-				(params.count = this.count), (params.offset = this.offset);
+				((params.count = this.count), (params.offset = this.offset));
 			}
 
 			if (this.dateStart) {
@@ -256,9 +257,10 @@ export default {
 			if (!this.dateStart && !this.dateEnd) {
 				return this.allDatesLabel;
 			}
+			const {formatShortDate} = useDate();
 			return this.replaceLocaleParams(this.betweenDatesLabel, {
-				startDate: this.dateStart,
-				endDate: this.dateEnd,
+				startDate: formatShortDate(this.dateStart),
+				endDate: formatShortDate(this.dateEnd),
 			});
 		},
 
