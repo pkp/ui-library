@@ -143,6 +143,7 @@ import FieldUploadImage from './fields/FieldUploadImage.vue';
 
 // Form Display components
 import FieldTextDisplay from './display/FieldTextDisplay.vue';
+import FieldDateDisplay from './display/FieldDateDisplay.vue';
 import FieldSelectDisplay from './display/FieldSelectDisplay.vue';
 import FieldOptionsDisplay from './display/FieldOptionsDisplay.vue';
 import FieldMultiSelectDisplay from './display/FieldMultiSelectDisplay.vue';
@@ -156,6 +157,7 @@ import {useId} from 'vue';
 
 const FormDisplayComponents = {
 	'field-text': FieldTextDisplay,
+	'field-date': FieldDateDisplay,
 	'field-select': FieldSelectDisplay,
 	'field-options': FieldOptionsDisplay,
 	'field-multi-select': FieldMultiSelectDisplay,
